@@ -1,6 +1,6 @@
 # Mixcarver for Android
 
-Cuts mixes into tracks and splits songs into stems, on the phone itself. The Android sibling of [Mixcarver for Windows](https://github.com/FossaBu/Mixcarver).
+Cuts mixes into tracks and splits songs into stems, on the phone itself or with the help of your computer. The Android sibling of [Mixcarver for Windows](https://github.com/FossaBu/Mixcarver).
 
 > [!NOTE]
 > **Early version.** It has only been tried on one phone, a Pixel 7 Pro, and there is no ready-made download yet. The plan is to offer it on F-Droid.
@@ -17,7 +17,7 @@ Cuts mixes into tracks and splits songs into stems, on the phone itself. The And
 - **Links and searches**: YouTube, SoundCloud, Mixcloud, the Internet Archive and more. Paste a link, or share it to Mixcarver from another app.
 - **Files**: music that is already on the phone, with cue sheets and tracklists next to it.
 - **Cutting**: finds timestamps in chapters, descriptions, comments, tags, cue sheets and pasted text. Without any, listen to the mix and tap where each track starts. Fades in and out for each track.
-- **Stems**: vocals, drums, bass, other, and guitar and piano. Demucs for quality or Spleeter for speed. The app checks the phone first and warns if it isn't powerful enough, but the choice is yours.
+- **Stems**: vocals, drums, bass, other, and guitar and piano. [Your computer can do the work](#stems-on-your-computer), which is much faster. On the phone itself, choose Demucs for quality or Spleeter for speed. The app checks the phone first and warns if it isn't powerful enough, but the choice is yours.
 - Tags, covers (its own, Deezer's or your picture), MP3, M4A or FLAC.
 - No ads, no tracking, no account.
 
@@ -26,6 +26,26 @@ Needs Android 11 or newer and a 64-bit ARM phone. Music is saved in Download/Mix
 Bandcamp only answers web browsers at the moment, so its links may not work on a phone. Files bought there can be added like any other.
 
 Only save music you have the right to.
+
+## Stems on your computer
+
+**Recommended if you have a computer.** Mixcarver on the computer splits the songs, and the stems are saved on the phone as usual. In one test, a 5-minute song at maximum quality took just under 2 minutes with an NVIDIA RTX 3090. On the phone it was estimated to take 4.5 hours.
+
+1. Install the newest [Mixcarver on the computer](https://github.com/FossaBu/mixcarver/releases).
+2. In Mixcarver there, tick **Split into stems** and press **Install**. This is a big download, but only once.
+3. Connect the two: use the same Wi-Fi (the phone's hotspot works too), or a USB cable with **USB tethering** turned on in the phone's settings.
+4. On the computer, press **Phone…** at the top right, then **Pair a phone**.
+5. On the phone, open **Settings** and tap **Connect** next to *Computer*, under *Stems*.
+6. Check that both show the same six digits, and press **Yes, the same** on both.
+
+From then on, songs are sent to the computer whenever Mixcarver is open on it. You can still choose the phone for any song.
+
+- **If the computer isn't found:** make sure Mixcarver is open on it. Some routers, and most guest and public Wi-Fi networks, keep devices apart. Use the cable there.
+- **With USB tethering or the phone's hotspot**, the computer may use the phone's internet connection, and so its mobile data.
+- **Privacy:** songs go straight to your computer, encrypted, and not over the internet. Only a computer you paired gets an answer from the phone.
+- **To stop**, tap **Disconnect** on the phone, or **Remove** on the computer.
+
+This is new: it has been tested by cable with one phone and a Windows PC.
 
 ## Building
 

@@ -94,6 +94,8 @@ class MainActivity : ComponentActivity() {
 
     fun web(url: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: ActivityNotFoundException) { State.toast = "No app can open that link." } }
 
+    fun share(title: String, text: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), title))
+
     fun openFolder(p: Path) {
         val root = Environment.getExternalStorageDirectory().toPath()
         val id = if (p.startsWith(root)) "primary:" + root.relativize(p) else if (p.nameCount > 2) p.getName(1).toString() + ":" + (if (p.nameCount > 2) p.subpath(2, p.nameCount) else "") else return

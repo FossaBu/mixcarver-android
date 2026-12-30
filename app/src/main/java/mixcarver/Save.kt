@@ -109,9 +109,11 @@ internal object Save {
     private fun split(c: Context, jobs: List<Stems.Job>, skip: Boolean, touched: MutableSet<Path>): Int = try {
         val need = Stems.missing(jobs.map { it.recipe() })
         if (need.isNotEmpty()) { Work.log("Getting the model for the stems"); Stems.install(need, Work::status) { Work.cancel } }
-        Work.log("Splitting ${count(jobs.size, "song")} into stems with ${jobs.map { it.recipe().engine().label }.distinct().joinToString(" and ")}")
+        Work.log("Splitting ${count(jobs.size, "song")} into stems with ${jobs.map { it.recipe().engine().label }.distinct().joinToString(" and ") { if (it == Stems.Engine.PC.label) "your computer" else it }}")
         jobs.forEach { touched.add(it.root()) }
-        Stems.split(jobs, skip, ::ask, Work::log, Work::status, Work.gate(c)) { Work.cancel }
+        val here = jobs.any { it.recipe().engine() != Stems.Engine.PC }
+        val gate = if (here) Work.gate(c) else Stems.Gate { if (Work.cancel) throw InterruptedException("Cancelled") }
+        Pc(c.applicationContext) { Work.cancel }.use { Stems.split(it, jobs, skip, ::ask, Work::log, Work::status, gate) { Work.cancel } }
     } catch (e: IOException) { Work.log("  STEMS FAILED: ${e.message}"); -1 }
 
     private fun named(made: String) = Stems.describe(made).let { if (it == "Spleeter") it else "Demucs, " + it.replaceFirstChar { c -> c.lowercase() } }

@@ -35,7 +35,7 @@ class StemsTest {
         if (need.isNotEmpty()) { Stems.install(need, { _, _ -> }, { false }); say("$engine model ${need.sumOf { it.size() } / 1e6} MB in %.1f s".format((System.nanoTime() - t) / 1e9)) }
         Files.write(Paths.get("/proc/self/clear_refs"), "5".toByteArray())
         t = System.nanoTime()
-        val n = Stems.split(listOf(Job(song, r)), false, { Choice.REPLACE }, ::say, { _, _ -> }, { }, { false })
+        val n = Stems.split(null, listOf(Job(song, r)), false, { Choice.REPLACE }, ::say, { _, _ -> }, { }, { false })
         val took = (System.nanoTime() - t) / 1e9
         val peak = Files.readAllLines(Paths.get("/proc/self/status")).filter { it.startsWith("VmHWM") || it.startsWith("VmRSS") }
         say("$engine $kind took %.1f s for 30 s, speed ${Stems.speed(engine)}, $peak".format(took))

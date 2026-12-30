@@ -1,4 +1,4 @@
-Mixcarver cuts long mixes into separate tagged tracks and splits songs into stems, such as vocals, drums and bass. All of the work happens on your phone.
+Mixcarver cuts long mixes into separate tagged tracks and splits songs into stems, such as vocals, drums and bass. It works on the phone by itself, and your own computer can help with the stems.
 
 <b>Cut a mix into tracks</b>
 * Finds timestamps in chapters, descriptions, comments, cue sheets and tracklists you paste in
@@ -7,7 +7,8 @@ Mixcarver cuts long mixes into separate tagged tracks and splits songs into stem
 
 <b>Split songs into stems</b>
 * Vocals and instrumental, 4 stems, or 6 stems with guitar and piano
-* Demucs for quality, or Spleeter for speed
+* Much faster with your computer: Mixcarver for Windows or Mac can split the songs for your phone, over your own Wi-Fi or a USB cable
+* On the phone, Demucs for quality or Spleeter for speed
 * Checks your phone first and warns you if it may not be powerful enough
 * The models are downloaded only when you first use them (about 40 to 660 MB)
 

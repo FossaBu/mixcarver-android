@@ -15,10 +15,11 @@ public final class Stems {
     // ------------------------------------------------------------------ engines and their models
 
     public enum Engine {
-        DEMUCS("Demucs", "Cleaner stems, slow and hot"), SPLEETER("Spleeter", "Quick and light, duller sound");
+        DEMUCS("Demucs", "Cleaner stems, slow and hot"), SPLEETER("Spleeter", "Quick and light, duller sound"),
+        PC("Your computer", "Demucs in Mixcarver on your computer. Fast, and the phone stays cool");
         final String label, about;
         Engine(String l, String a) { label = l; about = a; }
-        List<Kind> kinds() { return this == DEMUCS ? List.of(Kind.values()) : List.of(Kind.VOCALS, Kind.FOUR); }
+        List<Kind> kinds() { return this == SPLEETER ? List.of(Kind.VOCALS, Kind.FOUR) : List.of(Kind.values()); }
     }
 
     /** One file of a model, always the same version of it. part is the stem it makes, or null for all of them. */
@@ -46,6 +47,7 @@ public final class Stems {
 
     /** What these options need. The best model is four models, and only the ones for the parts that are kept. */
     static List<ModelFile> models(Recipe r) {
+        if (r.engine == Engine.PC) return List.of(); // the computer has them
         if (r.engine == Engine.SPLEETER) return r.kind == Kind.VOCALS ? TWO : ALL4;
         return switch (r.kind) {
             case SIX -> SIX;
@@ -58,7 +60,7 @@ public final class Stems {
     static long size(List<ModelFile> l) { return l.stream().mapToLong(f -> f.size).sum(); }
 
     /** Everything on the phone now, for the settings. */
-    static List<ModelFile> installed(Engine e) { return (e == Engine.DEMUCS ? List.of(HT, SIX, FT) : List.of(TWO, ALL4)).stream().flatMap(List::stream).filter(ModelFile::here).collect(Collectors.toList()); }
+    static List<ModelFile> installed(Engine e) { return (e == Engine.PC ? List.<List<ModelFile>>of() : e == Engine.DEMUCS ? List.of(HT, SIX, FT) : List.of(TWO, ALL4)).stream().flatMap(List::stream).filter(ModelFile::here).collect(Collectors.toList()); }
     static void delete(Engine e) throws IOException { for (ModelFile f : installed(e)) { Files.deleteIfExists(f.path()); Files.deleteIfExists(f.wide()); } Files.deleteIfExists(note(e)); }
 
     static void install(List<ModelFile> files, BiConsumer<String, Double> status, BooleanSupplier cancel) throws IOException, InterruptedException {
@@ -138,11 +140,16 @@ public final class Stems {
     /** How one song is split, and which of the parts are kept. */
     public record Recipe(Engine engine, Kind kind, List<String> parts, Quality quality, Format format) {
         static Recipe all(Engine e, Kind k, Quality q, Format f) { return new Recipe(e, k, k.parts, q, f); }
+        /** The same with another engine, as far as that one can. */
+        Recipe with(Engine e) {
+            boolean can = e.kinds().contains(kind);
+            return new Recipe(e, can ? kind : Kind.FOUR, can ? parts : Kind.FOUR.parts, e == Engine.SPLEETER ? Quality.NORMAL : quality, format);
+        }
         /** Which settings made a stem, as noted in stems.txt. */
         String made() { return engine == Engine.SPLEETER ? SPLEETER + " " + Quality.NORMAL.name() : kind.model + " " + quality.name(); }
         String brief() {
             return (parts.size() == kind.parts.size() ? kind.brief : String.join(", ", parts) + (kind == Kind.BEST ? " (best)" : ""))
-                    + (engine == Engine.SPLEETER ? " · Spleeter" : quality == Quality.NORMAL ? "" : " · " + (quality == Quality.MAX ? "Max" : quality.label.replace(" quality", ""))) + " · " + format.label;
+                    + (engine == Engine.SPLEETER ? " · Spleeter" : (quality == Quality.NORMAL ? "" : " · " + (quality == Quality.MAX ? "Max" : quality.label.replace(" quality", ""))) + (engine == Engine.PC ? " · on your computer" : "")) + " · " + format.label;
         }
     }
 
@@ -437,7 +444,7 @@ public final class Stems {
      * Writes "Song (Vocals).flac" and so on into a Stems folder next to each song. Returns how many songs were split.
      * ask is called at most once, before any work, with the songs whose stems would be replaced by a different version.
      */
-    static int split(List<Job> jobs, boolean skip, Function<List<Job>, Choice> ask, Consumer<String> log, BiConsumer<String, Double> status, Gate gate, BooleanSupplier cancel)
+    static int split(Pc pc, List<Job> jobs, boolean skip, Function<List<Job>, Choice> ask, Consumer<String> log, BiConsumer<String, Double> status, Gate gate, BooleanSupplier cancel)
             throws IOException, InterruptedException {
         String ffmpeg = Tools.need("ffmpeg").toString();
         jobs = place(jobs.stream().distinct().collect(Collectors.toList()), ffmpeg, m -> status.accept(m, -1.0), cancel);
@@ -465,14 +472,17 @@ public final class Stems {
                 Job j = todo.get(i);
                 Path tmp = Files.createTempDirectory("stems-");
                 double from = i, all = todo.size();
-                String tag = "Stems " + (i + 1) + "/" + todo.size() + " · " + j.name();
+                String n = (i + 1) + "/" + todo.size(), tag = "Stems " + n + " · " + j.name();
                 try {
                     status.accept(tag, from / all);
+                    if (j.recipe.engine == Engine.PC) pc.split(j.song, j.name(), j.recipe, tmp, (t, p) -> status.accept("Stems " + n + " · " + t + " · " + j.name(), (from + p) / all));
+                    else {
                     Path pcm = tmp.resolve("song.f32");
                     Tools.run(List.of(ffmpeg, "-loglevel", "error", "-nostdin", "-y", "-i", j.song.toString(), "-map", "0:a:0", "-ar", "44100", "-ac", "2", "-f", "f32le", pcm.toString()), l -> { }, cancel);
                     long room = tmp.toFile().getUsableSpace(), need = Files.size(pcm) * j.recipe.parts.size() + 300_000_000L;
                     if (room < need) throw new IOException(String.format("There isn't enough free space for %s. It needs about %.1f GB for a while.", j.name(), need / 1e9));
                     splitter.split(pcm, j.recipe, tmp, p -> status.accept(tag, (from + p) / all));
+                    }
                     if (apart.contains(j)) separate(j); // old stems only move or get replaced now, when the new ones are ready
                     save(j, tmp, ffmpeg, cancel);
                     log.accept("  Stems of " + j.name() + ": " + (j.folders == Folders.STEM ? j.root() : target(j, j.recipe.parts.get(0))));
@@ -497,7 +507,10 @@ public final class Stems {
             Tools.write(tags, text.replaceFirst("(?m)^(title=.*)$", "$1 (" + part + ")"));
             Format f = j.recipe.format;
             Path out = tmp.resolve("part." + f.ext);
-            List<String> c = new ArrayList<>(List.of(ffmpeg, "-loglevel", "error", "-nostdin", "-y", "-f", "f32le", "-ar", "44100", "-ac", "2", "-i", tmp.resolve(part + ".f32").toString(), "-f", "ffmetadata", "-i", tags.toString(), "-map", "0:a:0", "-map_metadata", "1"));
+            Path ready = tmp.resolve(part + ".flac"); // from the computer
+            List<String> c = new ArrayList<>(List.of(ffmpeg, "-loglevel", "error", "-nostdin", "-y"));
+            c.addAll(Files.exists(ready) ? List.of("-i", ready.toString()) : List.of("-f", "f32le", "-ar", "44100", "-ac", "2", "-i", tmp.resolve(part + ".f32").toString()));
+            c.addAll(List.of("-f", "ffmetadata", "-i", tags.toString(), "-map", "0:a:0", "-map_metadata", "1"));
             c.addAll(f.args);
             c.add(out.toString());
             Tools.run(c, l -> { }, cancel);

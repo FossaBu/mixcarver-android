@@ -58,6 +58,8 @@ internal object Prefs {
     var quality by Choice(Stems.Quality.entries, Stems.Quality.NORMAL)
     var stemFormat by Choice(Stems.Format.entries, Stems.Format.FLAC)
     var folders by Choice(Stems.Folders.entries, Stems.Folders.ONE)
+    /** The computer only counts once one is connected. */
+    val engines get() = Stems.Engine.entries.filter { it != Stems.Engine.PC || Pc.name() != null }
     var pauseLow by Flag(true)
     var onlyCharging by Flag(false)
 
@@ -325,6 +327,23 @@ internal object State {
         i.edited = true; touch()
     }
     fun removeMark(i: Item, m: Mark) { i.marks().remove(m); i.edited = true; if (i.marks().isEmpty()) i.cutChoice = false; touch() }
+
+    /** Chooses an engine for new songs and for all that are on the list already. */
+    fun engine(e: Stems.Engine) {
+        Prefs.engine = e; Prefs.engineChosen = true
+        if (Prefs.kind !in e.kinds()) Prefs.kind = Stems.Kind.FOUR
+        change(e) { true }
+    }
+    /** Without a computer, songs that were meant for it are split on the phone. */
+    fun disconnect() {
+        Pc.forget()
+        if (Prefs.engine == Stems.Engine.PC) { Prefs.engine = Stems.Engine.DEMUCS; Prefs.engineChosen = false }
+        change(Stems.Engine.DEMUCS) { it == Stems.Engine.PC }
+    }
+    private fun change(e: Stems.Engine, which: (Stems.Engine) -> Boolean) {
+        for (s in sources + files) for (i in s.items.orEmpty().toList()) for (p in listOf(i.stems) + i.lists.values.flatten().map { it.stems }) p.recipe?.let { if (which(it.engine())) p.recipe = it.with(e) }
+        touch()
+    }
 
     /** Something about stems changed. A song has to be saved before it can be split, so switching stems on ticks it. A whole file on this phone can be split as it is. */
     fun stemsChanged(i: Item, m: Mark?, p: Stems.Pick) {

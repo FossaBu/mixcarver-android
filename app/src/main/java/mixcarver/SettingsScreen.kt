@@ -69,6 +69,12 @@ import mixcarver.Stems.*
         Column(Modifier.weight(1f)) { Text("Engine: " + Prefs.engine.label); Small(Prefs.engine.about) }
         Quiet("Compare") { Nav.box = { EngineBox { State.touch() } } }
     }
+    val pc = Pc.name()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text("Computer"); Small(if (pc == null) "Let Mixcarver on a computer split the songs" else "Connected to $pc") }
+        if (pc == null) Quiet("Connect", on = !Work.busy) { Nav.box = { PairBox { State.engine(Engine.PC) } } }
+        else Quiet("Disconnect", on = !Work.busy) { Nav.box = { Ask("Disconnect $pc?", "Disconnect", { State.disconnect() }) { Text("Songs are then split on the phone. You can connect it again at any time.") } } }
+    }
     PickRow("Folders", Prefs.folders, Folders.entries, { it.label }) { Prefs.folders = it; Stems.folders = it }
     SwitchRow("Pause at 20% battery", "It goes on when you plug the phone in", Prefs.pauseLow) { Prefs.pauseLow = it }
     SwitchRow("Only while charging", null, Prefs.onlyCharging) { Prefs.onlyCharging = it }

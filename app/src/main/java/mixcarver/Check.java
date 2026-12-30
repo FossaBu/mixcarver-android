@@ -76,6 +76,7 @@ public final class Check {
     Speed speed(Engine e) {
         Speed s = Stems.speed(e);
         if (s != null) return s;
+        if (e == Engine.PC) return new Speed(12, 0.6); // until the computer has said how fast it is
         double by = power > 0 ? MEASURED / power : 1;
         return new Speed((e == Engine.DEMUCS ? 7 : 0.4) * by, (e == Engine.DEMUCS ? DEMUCS : SPLEETER) * by);
     }
@@ -91,6 +92,7 @@ public final class Check {
 
     /** Phones report a little less memory than their box says. */
     Level level(Engine e) {
+        if (e == Engine.PC) return Level.GOOD;
         if (memory < (e == Engine.DEMUCS ? 3.8 : 2.6)) return Level.WEAK;
         double s = Stems.time(Recipe.all(e, Kind.FOUR, Quality.NORMAL, Stems.Format.FLAC), 240, speed(e));
         return s > 1500 ? Level.WEAK : s > 480 || memory < (e == Engine.DEMUCS ? 5.6 : 3.5) ? Level.SLOW : Level.GOOD;
@@ -99,6 +101,7 @@ public final class Check {
     /** What could go wrong on this phone with this engine, in plain words. Empty if nothing. */
     List<String> worries(Engine e) {
         List<String> l = new ArrayList<>();
+        if (e == Engine.PC) return l;
         String gb = String.format(Locale.ROOT, "%.0f GB", Math.ceil(memory));
         if (memory < (e == Engine.DEMUCS ? 3.8 : 2.6)) l.add("It has " + gb + " of memory. " + e.label + " works best with " + (e == Engine.DEMUCS ? "6 GB or more. Android may close the app part-way through a song." : "4 GB or more. Android may close the app part-way through."));
         else if (memory < (e == Engine.DEMUCS ? 5.6 : 3.5)) l.add("It has " + gb + " of memory, which is just enough. Close other apps first.");
@@ -111,11 +114,12 @@ public final class Check {
     List<String> now(Recipe r, double seconds, long download) {
         List<String> l = new ArrayList<>();
         double time = Stems.time(r, seconds, speed(r.engine()));
-        if (free < needs(r.engine())) l.add(String.format(Locale.ROOT, "Only %.1f GB of memory is free. Close other apps first, or Android may stop the work.", free));
+        boolean here = r.engine() != Engine.PC; // the work itself is done on the phone
+        if (here && free < needs(r.engine())) l.add(String.format(Locale.ROOT, "Only %.1f GB of memory is free. Close other apps first, or Android may stop the work.", free));
         if (metered && download > 0) l.add(String.format(Locale.ROOT, "The phone is on mobile data, and this downloads %.0f MB. Connect to Wi-Fi first if your plan is limited.", download / 1e6));
-        if (saver) l.add("Battery saver is on, which makes this much slower.");
-        if (heat >= PowerManager.THERMAL_STATUS_MODERATE) l.add("The phone is already hot. Let it cool down first.");
-        if (!charging && battery < 30) l.add("The battery is at " + battery + "%. Plug the phone in.");
+        if (here && saver) l.add("Battery saver is on, which makes this much slower.");
+        if (here && heat >= PowerManager.THERMAL_STATUS_MODERATE) l.add("The phone is already hot. Let it cool down first.");
+        if (!charging && battery < (here ? 30 : 10)) l.add("The battery is at " + battery + "%. Plug the phone in.");
         double room = (seconds * 44100 * 8 * (1 + r.parts().size()) + download) / 1e9 + 0.5;
         if (space < room) l.add(String.format(Locale.ROOT, "Only %.1f GB is free, and this can need up to %.1f GB for a while.", space, room));
         if (time > 5.5 * 3600) l.add("Android only lets this work run for 6 hours a day. Split fewer songs at once.");
