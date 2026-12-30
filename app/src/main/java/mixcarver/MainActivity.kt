@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); take(i) }
     override fun onStart() { super.onStart(); here = this; State.visible = true; State.touch() }
-    override fun onStop() { super.onStop(); State.visible = false; if (!isChangingConfigurations) State.cutter?.let { if (it.player.playing()) it.toggle() }; State.autosave() }
+    override fun onStop() { super.onStop(); State.visible = false; if (!isChangingConfigurations) Start.stop(); if (!isChangingConfigurations) State.cutter?.let { if (it.player.playing()) it.toggle() }; State.autosave() }
     override fun onDestroy() { if (here === this) here = null; super.onDestroy() }
 
     /** Something shared from another app. */

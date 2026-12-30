@@ -66,7 +66,7 @@ public final class YouTube {
         return null;
     }
 
-    private static List<String> base() throws IOException {
+    static List<String> base() throws IOException {
         return new ArrayList<>(List.of(Tools.need("yt-dlp").toString(), "--ignore-config", "--no-warnings", "--encoding", "utf-8",
                 "--js-runtimes", "quickjs:" + Tools.need("qjs"), "--socket-timeout", "20"));
     }
@@ -80,7 +80,7 @@ public final class YouTube {
         try { return Json.parse(s); } catch (RuntimeException e) { throw new IOException("Couldn't understand the site's answer."); }
     }
 
-    private static String raw(List<String> args, BooleanSupplier cancel) throws IOException, InterruptedException {
+    static String raw(List<String> args, BooleanSupplier cancel) throws IOException, InterruptedException {
         List<String> cmd = base();
         cmd.addAll(args);
         StringBuilder b = new StringBuilder();
@@ -111,6 +111,9 @@ public final class YouTube {
             it.answer = p;
         } catch (IOException ignored) { /* then the download asks again */ }
     }
+
+    /** What was read about a song, while its links still work, or null. */
+    static Path known(Item it) { Path p = it.answer; return p != null && System.currentTimeMillis() - it.answered < FRESH && Files.exists(p) ? p : null; }
 
     static void forget(Item it) {
         Path p = it.answer;
@@ -428,7 +431,7 @@ public final class YouTube {
         };
         // YouTube sometimes refuses a perfectly good link; asking again gets a fresh one.
         for (int attempt = 1; ; attempt++) {
-            Path known = it.answer != null && System.currentTimeMillis() - it.answered < FRESH && Files.exists(it.answer) ? it.answer : null;
+            Path known = known(it);
             List<String> run = new ArrayList<>(cmd);
             run.addAll(known != null ? List.of("--load-info-json", known.toString()) : List.of("--", it.link()));
             try { Tools.run(run, onLine, cancel); forget(it); break; }

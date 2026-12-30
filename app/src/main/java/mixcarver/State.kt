@@ -202,6 +202,7 @@ internal object State {
 
     /** Puts an entry on the screen, and loads it if that hasn't been done. */
     fun show(s: Source) {
+        if (s !== current) Start.stop()
         current = s
         if (s.items != null) { if (s.restored) { s.restored = false; names(s) }; touch(); return }
         if (s.loading || !ready) { touch(); return }

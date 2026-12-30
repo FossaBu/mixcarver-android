@@ -30,6 +30,25 @@ class FindTest {
     }
 }
 
+/** The first seconds of a song from every site. */
+class TasteSitesTest {
+    @Test fun all() {
+        Tools.prepare(InstrumentationRegistry.getInstrumentation().targetContext)
+        val bad = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        for (n in Search.all(false)) try { // one after another, as a user would
+            val s = YouTube.source("jazz mix", false, listOf(n)); YouTube.load(s)
+            val i = s.items.filter { !it.preview && it.duration > 60 }.maxByOrNull { it.duration }!!
+            val t = System.nanoTime(); val f = Taste.get(i) { false }; val took = (System.nanoTime() - t) / 1e9
+            var bytes = 0L
+            val p = Tools.program(Player.decode(Tools.need("ffmpeg").toString(), f, 0.0, 44100, 1)).redirectError(java.io.File("/dev/null")).start()
+            p.inputStream.use { x -> val b = ByteArray(65536); while (true) { val k = x.read(b); if (k < 0) break; bytes += k } }
+            Log.i("MixTest", "%s: %.1f s to get %.0f s of sound, %d KB, of %s (%.0f s)".format(n, took, bytes / 88200.0, java.nio.file.Files.size(f) / 1000, i.rawTitle, i.duration))
+            if (bytes / 88200.0 !in 25.0..31.0) bad.add("$n: ${bytes / 88200.0} s")
+        } catch (e: Throwable) { Log.i("MixTest", "$n: $e"); bad.add("$n: $e") }
+        assertTrue(bad.toString(), bad.isEmpty())
+    }
+}
+
 /** Songs from all sites at once. */
 class SearchSitesTest {
     @Test fun songs() {

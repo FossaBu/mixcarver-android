@@ -52,6 +52,7 @@ internal object Icons {
     val log = icon("M4,18h10v-2H4V18zM4,13h16v-2H4V13zM4,6v2h16V6H4z")
     val more = icon("M12,8a2,2 0,1 0,0 -4a2,2 0,1 0,0 4zM12,14a2,2 0,1 0,0 -4a2,2 0,1 0,0 4zM12,20a2,2 0,1 0,0 -4a2,2 0,1 0,0 4z")
     val play = icon("M8,5v14l11,-7z")
+    val stop = icon("M6,6h12v12H6z")
     val pause = icon("M6,19h4V5H6v14zM14,5v14h4V5h-4z")
     val close = icon("M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z")
     val go = icon("M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z")

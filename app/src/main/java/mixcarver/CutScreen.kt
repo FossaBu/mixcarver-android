@@ -47,6 +47,7 @@ internal fun listen(i: Item) {
 private var changes by mutableIntStateOf(0)
 
 private fun openCut(i: Item) {
+    Start.stop()
     State.cutter?.shut()
     State.cutter = Cutter(i, i.file ?: i.audio, if (State.cutting(i) || i.marks().size > 1) i.marks() else listOf()) { changes++ }
     Nav.open(Page.Cut)
@@ -68,6 +69,38 @@ private fun use(c: Cutter) {
     State.setMarks(i, m, if (!i.lists[i.use].isNullOrEmpty()) i.use else "By hand")
 }
 
+/** Plays the first seconds of a song from the list, to hear what it is. Of a song behind a link only those are downloaded. */
+internal object Start {
+    /** The one that is playing or on its way. */
+    var of by mutableStateOf<Item?>(null); private set
+    var playing by mutableStateOf(false); private set
+    private var player: Player? = null
+    @Volatile private var number = 0 // goes up with every tap, so an answer that comes too late is known
+
+    fun can(i: Item) = !i.locked && i.error == null && (i.file == null || i.detailed) && State.ready
+
+    fun tap(i: Item) {
+        val again = of === i
+        stop()
+        if (again || !can(i)) return
+        val no = number
+        of = i
+        State.pool.execute {
+            var bad: String? = null; var file: java.nio.file.Path? = null
+            try { file = Taste.get(i) { no != number } } catch (e: Throwable) { bad = (e as? Trouble ?: Trouble.of(i.site(), null, e.message)).why }
+            State.main.post {
+                if (no != number) return@post
+                val f = file
+                if (f == null) { stop(); Work.log("Couldn't play the start of ${i.rawTitle}: $bad"); State.toast = bad; return@post }
+                player = Player(Tools.find("ffmpeg").toString(), f, { State.main.post { if (no == number) stop() } }, { m -> State.main.post { State.toast = m } }).also { it.until = Taste.SECONDS.toDouble(); focus.take(); it.play() }
+                playing = true
+            }
+        }
+    }
+
+    fun stop() { number++; if (of == null) return; if (player != null) focus.drop(); player?.stop(); player = null; of = null; playing = false }
+}
+
 /** Pauses when a call comes in or another app starts to play. */
 private object focus : AudioManager.OnAudioFocusChangeListener {
     private val m get() = State.app.getSystemService(AudioManager::class.java)
@@ -75,7 +108,7 @@ private object focus : AudioManager.OnAudioFocusChangeListener {
     private var held = false
     fun take() { if (!held) { held = true; m.requestAudioFocus(ask) } }
     fun drop() { if (held) { held = false; m.abandonAudioFocusRequest(ask) } }
-    override fun onAudioFocusChange(f: Int) { if (f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { held = held && f != AudioManager.AUDIOFOCUS_LOSS; State.cutter?.let { if (it.player.playing()) it.toggle() } } }
+    override fun onAudioFocusChange(f: Int) { if (f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { held = held && f != AudioManager.AUDIOFOCUS_LOSS; Start.stop(); State.cutter?.let { if (it.player.playing()) it.toggle() } } }
 }
 
 @Composable internal fun CutScreen() {

@@ -16,6 +16,7 @@ Cuts mixes into tracks and splits songs into stems, on the phone itself or with 
 
 - **Links and searches**: YouTube, SoundCloud, Mixcloud, the Internet Archive and more. Paste a link, share it to Mixcarver from another app, or type words to search.
 - **Search**: songs and mixes on YouTube, SoundCloud, Mixcloud and HearThis.at, or playlists on YouTube and recordings in the Internet Archive. Switch each site on or off, and tap **Show more** under the results for the next ones. Your words only go to the sites that are on.
+- **Hear how a song starts**: tap the play sign next to a song for its first 30 seconds. Only that part is downloaded, in low quality, usually less than 1 MB.
 - **Files**: music that is already on the phone, with cue sheets and tracklists next to it.
 - **Cutting**: finds timestamps in chapters, descriptions, comments, tags, cue sheets and pasted text. Without any, listen to the mix and tap where each track starts. Fades in and out for each track.
 - **Stems**: vocals, drums, bass, other, and guitar and piano. [Your computer can do the work](#stems-on-your-computer), which is much faster. On the phone itself, choose Demucs for quality or Spleeter for speed. The app checks the phone first and warns if it isn't powerful enough, but the choice is yours.

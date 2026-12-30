@@ -72,6 +72,7 @@ public final class Model {
         final Map<String, List<Mark>> lists = new LinkedHashMap<>(); // where timestamps came from -> tracks
         String use;               // key into lists
 
+        volatile Path start;       // of a link: its first seconds, to hear what it is
         volatile Path audio;       // of a link: already downloaded, to listen to while cutting it by hand
         volatile boolean audioM4a; // whether that is the kind an M4A is made from
         Map<String, Object> saved; // of a file: the changes kept from last time, until the file has been read

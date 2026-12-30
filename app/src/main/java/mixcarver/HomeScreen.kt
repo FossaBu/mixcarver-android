@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,7 +138,7 @@ import mixcarver.Model.*
 
 @Composable private fun SongRow(s: Source, i: Item) {
     State.tick
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { Nav.open(Page.Song(i)) }.padding(end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { Nav.open(Page.Song(i)) }.padding(end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(i.checked, { State.check(i, it) }, enabled = i.file == null || i.detailed)
         Picture(i, null, 52.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp), Arrangement.spacedBy(2.dp)) {
@@ -152,6 +153,11 @@ import mixcarver.Model.*
                 if (State.cutting(i)) Badge("Cut into " + count(i.marks().count { it.on }, "track"), MaterialTheme.colorScheme.primary) else if (tracks >= 2) Badge("$tracks timestamps", muted())
                 if (stems > 0) Badge(if (State.cutting(i)) "Stems for $stems" else "Stems", MaterialTheme.colorScheme.tertiary)
             }
+        }
+        if (Start.can(i)) {
+            val mine = Start.of === i
+            if (mine && !Start.playing) IconButton({ Start.tap(i) }) { CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = "Getting the first seconds. Tap to cancel" }, strokeWidth = 2.dp) }
+            else IconBtn(if (mine) Icons.stop else Icons.play, if (mine) "Stop" else "Hear the first ${Taste.SECONDS} seconds") { Start.tap(i) }
         }
     }
 }
