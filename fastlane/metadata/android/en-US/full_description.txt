@@ -1,0 +1,25 @@
+Mixcarver cuts long mixes into separate tagged tracks and splits songs into stems, such as vocals, drums and bass. All of the work happens on your phone.
+
+<b>Cut a mix into tracks</b>
+* Finds timestamps in chapters, descriptions, comments, cue sheets and tracklists you paste in
+* Without any, listen to the mix and tap where each track starts
+* Fade tracks in and out, and edit their names and covers
+
+<b>Split songs into stems</b>
+* Vocals and instrumental, 4 stems, or 6 stems with guitar and piano
+* Demucs for quality, or Spleeter for speed
+* Checks your phone first and warns you if it may not be powerful enough
+* The models are downloaded only when you first use them (about 40 to 660 MB)
+
+<b>Music from files and links</b>
+* Works with music already on your phone
+* Reads links from YouTube, SoundCloud, Mixcloud, the Internet Archive and more, through yt-dlp
+* Saves as MP3, M4A or FLAC, with tags and covers
+
+No ads, no tracking and no account. Covers can be looked up on Deezer if you choose to, which sends artist names and titles to deezer.com.
+
+The Demucs and Spleeter programs are free software. The makers of Demucs say the licence of its trained models is not clear, so check before using those stems commercially.
+
+Mixcarver is unofficial: it is not made, approved or supported by YouTube or any other site it can read. Only save music you have the right to keep.
+
+Music and covers in the pictures: Josh Woodward, CC BY 4.0.

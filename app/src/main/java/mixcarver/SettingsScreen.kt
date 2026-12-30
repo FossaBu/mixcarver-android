@@ -32,7 +32,7 @@ import mixcarver.Stems.*
             item { StemSettings() }
             item { Panel {
                 Head("Downloads engine")
-                Small("yt-dlp ${Tools.version()}. When links stop working, a newer one usually helps.")
+                Small("yt-dlp ${Tools.version()}. When links stop working, a newer one usually helps. It comes straight from the yt-dlp project on GitHub, so the store you got Mixcarver from hasn't checked it.")
                 Quiet("Update engine", Modifier.fillMaxWidth(), !Work.busy && State.ready) { Work.done = null; updated = true; Work.run(State.app, false, "Updating") { Done(Tools.update({ m, f -> Work.status(m, f) }, { Work.cancel }), null, false) } }
                 if (Work.busy) Progress() else if (updated) Work.done?.let { Text(it.text, color = if (it.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontSize = 14.sp) }
             } }
@@ -49,7 +49,7 @@ import mixcarver.Stems.*
                 Head("About"); Small("Mixcarver " + State.app.packageManager.getPackageInfo(State.app.packageName, 0).versionName + ". Free and open source, no ads, no tracking.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Quiet("Licences", Modifier.weight(1f)) { tell("Licences", State.app.assets.open("licences.txt").use { String(Net.all(it)) }) }
-                    Quiet("Website", Modifier.weight(1f)) { MainActivity.here?.web("https://github.com/FossaBu/Mixcarver") }
+                    Quiet("Website", Modifier.weight(1f)) { MainActivity.here?.web("https://github.com/FossaBu/mixcarver-android") }
                 }
             } }
         }

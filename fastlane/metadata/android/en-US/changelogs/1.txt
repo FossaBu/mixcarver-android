@@ -1,0 +1,4 @@
+First version.
+* Cut mixes into tracks, by timestamps or by ear
+* Split songs into stems with Demucs or Spleeter
+* Save songs from links and files, with tags and covers

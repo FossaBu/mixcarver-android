@@ -1,0 +1,33 @@
+# Draft of the build recipe for F-Droid. It goes to metadata/ in https://gitlab.com/fdroid/fdroiddata with a merge request.
+# "commit" must become the full hash of the released commit.
+AntiFeatures:
+  NonFreeNet:
+    en-US: Reads links from YouTube and other music sites, looks up covers on Deezer if chosen, and gets yt-dlp updates from GitHub.
+  NonFreeAssets:
+    en-US: The licence of the trained Demucs models, downloaded when stems are first used, is not clear.
+Categories:
+  - Download
+  - Multimedia
+License: MIT
+AuthorName: FossaBu
+SourceCode: https://github.com/FossaBu/mixcarver-android
+IssueTracker: https://github.com/FossaBu/mixcarver-android/issues
+Changelog: https://github.com/FossaBu/mixcarver-android/releases
+
+AutoName: Mixcarver
+
+RepoType: git
+Repo: https://github.com/FossaBu/mixcarver-android.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
