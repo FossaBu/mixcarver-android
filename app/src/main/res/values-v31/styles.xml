@@ -1,0 +1,9 @@
+<resources>
+    <style name="Mixcarver" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/back</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/back</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        
+    </style>
+</resources>

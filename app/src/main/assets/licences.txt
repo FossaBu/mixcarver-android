@@ -1,0 +1,16 @@
+Mixcarver's own code is under the MIT licence.
+
+It runs these programs, which come with the app as they are and have licences of their own:
+
+• Python 3.12, PSF licence
+• yt-dlp, Unlicense (includes parts under other free licences)
+• FFmpeg, GPL version 3
+• QuickJS, MIT licence
+Python, FFmpeg and QuickJS were built by the Termux and youtubedl-android projects. The source code is at github.com/termux/termux-packages and github.com/JunkFood02/youtubedl-android.
+
+Libraries: ONNX Runtime (MIT), Jetpack Compose and AndroidX (Apache 2.0).
+
+Stems, downloaded only when you use them:
+
+• Demucs by Alexandre Défossez, Meta. Code under the MIT licence. The trained models were published for research.
+• Spleeter by Deezer, MIT licence
