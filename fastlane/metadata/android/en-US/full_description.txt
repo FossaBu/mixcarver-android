@@ -15,6 +15,7 @@ Mixcarver cuts long mixes into separate tagged tracks and splits songs into stem
 <b>Music from files and links</b>
 * Works with music already on your phone
 * Reads links from YouTube, SoundCloud, Mixcloud, the Internet Archive and more, through yt-dlp
+* Searches YouTube, SoundCloud, Mixcloud, HearThis.at and the Internet Archive, or only the ones you choose
 * Saves as MP3, M4A or FLAC, with tags and covers
 
 No ads, no tracking and no account. Covers can be looked up on Deezer if you choose to, which sends artist names and titles to deezer.com.

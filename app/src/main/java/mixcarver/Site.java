@@ -39,7 +39,7 @@ public record Site(String name, Kind kind) {
     }
 
     static Site of(String url) {
-        if (url.startsWith("ytsearch")) return YOUTUBE;
+        if (url.startsWith("search:") || url.startsWith("ytsearch")) return YOUTUBE; // where most of it comes from; each result knows its own site
         String h;
         try { h = URI.create(url).getHost(); } catch (IllegalArgumentException e) { h = null; }
         if (h == null) return new Site("That site", Kind.OTHER);

@@ -18,13 +18,24 @@ public final class Model {
         boolean single;           // the answer was one song, not a list
         boolean restored;         // from the last time the app was open, and not shown yet
         List<Item> items;         // null until loaded
+        List<Found> found = List.of(); // what a search for playlists gave
         volatile boolean loading;
         Trouble error;            // why nothing could be loaded
         Trouble note;             // why only the linked song was loaded, not the list it was in
         Source(String url, String title) { this.url = url; this.title = title; }
         static Source files() { Source s = new Source("files:", "Files on this phone"); s.local = true; s.items = new ArrayList<>(); return s; }
         Site site() { return Site.of(url); }
+        /** A search for playlists: it has no songs of its own, only lists to open. */
+        boolean lists() { Search.Query q = Search.of(url); return q != null && q.lists(); }
+        /** A search on several sites, so each result has to say where it is from. */
+        boolean mixed() { Search.Query q = Search.of(url); return q != null && q.in().size() > 1; }
+        String missed;            // the sites that didn't answer a search
         @Override public String toString() { return title; }
+    }
+
+    /** A playlist that was searched for. */
+    public record Found(String title, String by, String url) {
+        String about() { Site s = Site.of(url); return (s.youtube() ? "Playlist" : "Recording") + (by.isBlank() ? "" : " by " + by) + " · " + s.name(); }
     }
 
     /** One song or video behind a link, or one audio file on this phone. */

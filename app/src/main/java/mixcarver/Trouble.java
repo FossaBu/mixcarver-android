@@ -27,6 +27,9 @@ public final class Trouble extends IOException {
         };
     }
 
+    /** For a search. */
+    static Trouble silent(String who) { return new Trouble("No answer", who + " didn't answer the search.", "Check the internet connection and press Try again, or search on another site."); }
+
     static Trouble locked(Site s) {
         return new Trouble("Locked by " + s.name(), s.name() + " locks its music with copy protection (DRM). This app doesn't unlock it.", SEARCH + " If you want to keep a copy, many artists sell theirs on Bandcamp.");
     }

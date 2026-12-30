@@ -88,12 +88,12 @@ private object focus : AudioManager.OnAudioFocusChangeListener {
     // Drawn anew for every picture on the screen while something moves
     val frame = remember { mutableLongStateOf(0) }
     LaunchedEffect(c) { while (true) withFrameNanos { if (c.player.playing() || c.scrubbing()) frame.longValue = it } }
-    var seconds by remember { mutableDoubleStateOf(Prefs.number("close", 30.0).coerceIn(Cutter.NEAREST, Cutter.FARTHEST)) }
+    var seconds by androidx.compose.runtime.saveable.rememberSaveable(c) { mutableDoubleStateOf(20.0) } // for every song, whatever the last one was looked at with
     Scaffold(topBar = { Bar(c.item.mix(), { leaveCut() }) { TextButton({ use(c) }) { Text("Use these cuts", fontWeight = FontWeight.SemiBold) } } }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val top: @Composable (Modifier) -> Unit = { m -> Column(m.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
             Clock(c, frame)
-            CloseUp(c, frame, seconds, { seconds = it; Prefs.keep("close", it) }, Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(170.dp)))
+            CloseUp(c, frame, seconds, { seconds = it }, Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(170.dp)))
             Whole(c, frame, Modifier.fillMaxWidth().height(52.dp))
             Controls(c, playing)
         } }

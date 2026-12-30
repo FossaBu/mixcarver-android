@@ -75,7 +75,7 @@ import mixcarver.Stems.*
         if (pc == null) Quiet("Connect", on = !Work.busy) { Nav.box = { PairBox { State.engine(Engine.PC) } } }
         else Quiet("Disconnect", on = !Work.busy) { Nav.box = { Ask("Disconnect $pc?", "Disconnect", { State.disconnect() }) { Text("Songs are then split on the phone. You can connect it again at any time.") } } }
     }
-    PickRow("Folders", Prefs.folders, Folders.entries, { it.label }) { Prefs.folders = it; Stems.folders = it }
+    PickRow("Stem folders", Prefs.folders, Folders.entries, { it.label }) { Prefs.folders = it; Stems.folders = it }
     SwitchRow("Pause at 20% battery", "It goes on when you plug the phone in", Prefs.pauseLow) { Prefs.pauseLow = it }
     SwitchRow("Only while charging", null, Prefs.onlyCharging) { Prefs.onlyCharging = it }
     for (e in Engine.entries) {

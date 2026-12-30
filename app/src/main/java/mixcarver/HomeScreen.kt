@@ -31,7 +31,8 @@ import mixcarver.Model.*
             if (s == null) { item("empty") { Welcome() }; return@LazyColumn }
             item("head") { SourceHead(s) }
             s.note?.let { item("note") { TroubleCard(it, null) } }
-            s.items?.let { l -> items(l, { System.identityHashCode(it) }, { "song" }) { SongRow(s, it) } }
+            if (s.lists()) items(if (s.items == null) listOf() else s.found, contentType = { "found" }) { FoundRow(it) }
+            else s.items?.let { l -> items(l, { System.identityHashCode(it) }, { "song" }) { SongRow(s, it) } }
         }
     }
 }
@@ -44,6 +45,11 @@ import mixcarver.Model.*
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("Paste a link, or search") }, singleLine = true, shape = RoundedCornerShape(14.dp),
             trailingIcon = { Row { if (text.isNotEmpty()) IconBtn(Icons.close, "Clear the box") { text = "" }; IconBtn(Icons.go, "Load") { go() } } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions { go() })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Small("Find")
+            for (l in listOf(false, true)) FilterChip(Prefs.findLists == l, { Prefs.findLists = l }, { Text(if (l) "Playlists" else "Songs") }, shape = RoundedCornerShape(10.dp))
+            AssistChip({ Nav.box = { SitesBox() } }, { Text(Search.label(Prefs.findLists, Prefs.searchOff) + " ▾", maxLines = 1) }, shape = RoundedCornerShape(10.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Quiet("Add files", Modifier.weight(1f)) { MainActivity.here?.pickMusic() }
             Quiet("Add a folder", Modifier.weight(1f)) { MainActivity.here?.pickMusicFolder() }
@@ -51,19 +57,24 @@ import mixcarver.Model.*
     }
 }
 
-@Composable private fun Sources(now: Source?) = LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+@Composable private fun Sources(now: Source?) {
+  val row = androidx.compose.foundation.lazy.rememberLazyListState()
+  // The row keeps its place when an entry is added in front, which would leave the new one out of sight.
+  LaunchedEffect(now) { val i = State.sources.indexOfFirst { it === now }; if (i >= 0 && row.layoutInfo.let { l -> l.visibleItemsInfo.none { it.index == i && it.offset >= l.viewportStartOffset && it.offset + it.size <= l.viewportEndOffset } }) row.animateScrollToItem(i) }
+  LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(State.sources, { System.identityHashCode(it) }) { s ->
         State.tick
         FilterChip(s === now, { State.show(s) }, { Text(if (s.local) "Files (${s.items.size})" else s.title, Modifier.widthIn(max = 190.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) }, shape = RoundedCornerShape(10.dp),
             leadingIcon = if (s.loading) ({ CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp) }) else if (s.error != null) ({ Text("!", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }) else null)
     }
+  }
 }
 
 @Composable private fun Welcome() = Panel(Modifier.padding(top = 12.dp), 10.dp) {
     Head("Cut mixes into tracks, split songs into stems")
     Text("Paste a link to a song, mix, playlist or album, or type what to search for. You can also share a link to Mixcarver from another app.")
     Text("Or add music that is already on this phone: a mix with a tracklist becomes separate songs, and any song can be split into vocals, drums, bass and the rest.")
-    Small("Only save music you have the right to. Everything happens on this phone.")
+    Small("Only save music you have the right to. Everything happens on this phone, or on your own computer if you connect one.")
     State.broken?.let { Text("The engine couldn't be unpacked: $it", color = MaterialTheme.colorScheme.error) }
 }
 
@@ -83,13 +94,14 @@ import mixcarver.Model.*
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (s.error != null && !s.search) s.site().name() else s.title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (l != null) Small(count(l.size, "song") + l.sumOf { it.duration }.let { if (it > 0) " · " + long(it) else "" } + " · ${l.count { it.checked }} ticked" + if (s.local) "" else " · " + s.site().name())
+            if (l != null && s.lists()) Small("${s.found.size} found. Tap one to open it." + (s.missed?.let { " $it" } ?: ""))
+            else if (l != null) Small(count(l.size, "song") + l.sumOf { it.duration }.let { if (it > 0) " · " + long(it) else "" } + " · ${l.count { it.checked }} ticked" + (if (s.local) "" else if (s.search) " · " + (Search.of(s.url).`in`().singleOrNull()?.label ?: "Several sites") else " · " + s.site().name()) + (s.missed?.let { ". $it" } ?: ""))
         }
         Box {
             IconBtn(Icons.more, "More for this list") { menu = true }
             DropdownMenu(menu, { menu = false }) {
                 @Composable fun entry(name: String, on: Boolean = true, f: () -> Unit) = DropdownMenuItem({ Text(name) }, { menu = false; f() }, enabled = on)
-                if (l != null) {
+                if (l != null && !s.lists()) {
                     entry("Stems for the ticked songs…", l.any { it.checked }) { stemsForAll(l.filter { it.checked && (it.file == null || it.detailed) }) }
                     entry("Stems off for all", l.any { i -> i.stems.on || i.marks().any { it.stems.on } }) { l.forEach { i -> i.stems.on = false; i.marks().forEach { it.stems.on = false } }; State.touch() }
                     entry("Find covers on Deezer…") { Nav.box = { Ask("Find covers on Deezer", "Release covers", { State.findArt(s, Cover.Mode.RELEASE, false) }, other = "Artist photos" to { State.findArt(s, Cover.Mode.ARTIST, false) }) {
@@ -110,6 +122,18 @@ import mixcarver.Model.*
     }
 }
 
+/** Which sites a search asks. */
+@Composable private fun SitesBox() = Ask(if (Prefs.findLists) "Find playlists on" else "Find songs on", "Done", {}, null) {
+    val lists = Prefs.findLists; val on = Search.on(lists, Prefs.searchOff)
+    for (i in Search.all(lists)) SwitchRow(i.label, if (i == Search.In.ARCHIVE) "Concerts, albums and other recordings" else null, i in on) { Prefs.searchOff = Search.flip(i, lists, Prefs.searchOff) }
+    Small("At least one stays on.")
+}
+
+@Composable private fun FoundRow(f: Found) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { State.add(f.url) }.padding(14.dp, 12.dp), Arrangement.spacedBy(2.dp)) {
+    Text(f.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, lineHeight = 19.sp)
+    Small(f.about(), lines = 1)
+}
+
 @Composable private fun SongRow(s: Source, i: Item) {
     State.tick
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { Nav.open(Page.Song(i)) }.padding(end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -117,7 +141,7 @@ import mixcarver.Model.*
         Picture(i, null, 52.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp), Arrangement.spacedBy(2.dp)) {
             Text(i.title.ifBlank { i.rawTitle }, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 15.sp, lineHeight = 19.sp)
-            Small(listOf(i.artist, if (i.duration > 0) long(i.duration) else if (i.file != null && !i.detailed && i.error == null) "Reading…" else "").filter { it.isNotBlank() }.joinToString(" · "), lines = 1)
+            Small(listOf(if (s.mixed()) i.site().name() else "", i.artist, if (i.duration > 0) long(i.duration) else if (i.file != null && !i.detailed && i.error == null) "Reading…" else "").filter { it.isNotBlank() }.joinToString(" · "), lines = 1)
             val tracks = i.marks().size; val stems = State.picks(i).count { it.on }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (i.error != null) Badge("Can't be read", MaterialTheme.colorScheme.error)
@@ -143,6 +167,7 @@ import mixcarver.Model.*
             IconBtn(Icons.close, "Hide this message") { Work.done = null }
         }
         if (s?.items == null) { if (d == null) Small("Nothing on the list yet."); return@Column }
+        if (s.lists()) { if (d == null) Small("Open a playlist to choose its songs."); return@Column }
         val plan = Save.Plan(s); val link = !s.local
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { Nav.box = { SaveSheet(link) } }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Small("${plan.options.format.label(link).substringBefore(" (")}  ·  ${shown(plan.options.outDir.toString())}", Modifier.weight(1f), lines = 1)
@@ -195,6 +220,7 @@ internal fun askAccess(why: String) { Nav.box = { Ask("All files access", "Open 
             else { if (link) Prefs.linkDir = p.toString() else Prefs.fileDir = p.toString(); if (!Save.writable(p)) askAccess("To save in " + shown(p.toString()) + ", Android wants you to allow it. Otherwise choose a folder inside Download or Documents.") }
         } }
     }
+    Small(if (link) "Each playlist gets its own folder in there. Single songs and songs from a search go into a folder called Singles." else "Files are saved straight into this folder. A mix that is cut gets its own folder in it.")
     SwitchRow("Square covers", if (link) "Cuts off the sides of wide video pictures" else "Cuts covers to a square", if (link) Prefs.linkSquare else Prefs.fileSquare) { if (link) Prefs.linkSquare = it else Prefs.fileSquare = it; State.touch() }
 }
 

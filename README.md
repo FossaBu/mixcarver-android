@@ -14,14 +14,15 @@ Cuts mixes into tracks and splits songs into stems, on the phone itself or with 
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Choosing the stem engine and the parts to keep">
 </p>
 
-- **Links and searches**: YouTube, SoundCloud, Mixcloud, the Internet Archive and more. Paste a link, or share it to Mixcarver from another app.
+- **Links and searches**: YouTube, SoundCloud, Mixcloud, the Internet Archive and more. Paste a link, share it to Mixcarver from another app, or type words to search.
+- **Search**: songs and mixes on YouTube, SoundCloud, Mixcloud and HearThis.at, or playlists on YouTube and recordings in the Internet Archive. Switch each site on or off. Your words only go to the sites that are on.
 - **Files**: music that is already on the phone, with cue sheets and tracklists next to it.
 - **Cutting**: finds timestamps in chapters, descriptions, comments, tags, cue sheets and pasted text. Without any, listen to the mix and tap where each track starts. Fades in and out for each track.
 - **Stems**: vocals, drums, bass, other, and guitar and piano. [Your computer can do the work](#stems-on-your-computer), which is much faster. On the phone itself, choose Demucs for quality or Spleeter for speed. The app checks the phone first and warns if it isn't powerful enough, but the choice is yours.
 - Tags, covers (its own, Deezer's or your picture), MP3, M4A or FLAC.
 - No ads, no tracking, no account.
 
-Needs Android 11 or newer and a 64-bit ARM phone. Music is saved in Download/Mixcarver unless you choose another folder.
+Needs Android 11 or newer and a 64-bit ARM phone. Music is saved in Download/Mixcarver unless you choose another folder. Each playlist gets its own folder there. Single songs, and songs picked from a search, go into Singles.
 
 Bandcamp only answers web browsers at the moment, so its links may not work on a phone. Files bought there can be added like any other.
 
@@ -45,7 +46,7 @@ From then on, songs are sent to the computer whenever Mixcarver is open on it. Y
 - **Privacy:** songs go straight to your computer, encrypted, and not over the internet. Only a computer you paired gets an answer from the phone.
 - **To stop**, tap **Disconnect** on the phone, or **Remove** on the computer.
 
-This is new: it has been tested by cable with one phone and a Windows PC.
+This is new: it has been tested over Wi-Fi and by cable, with one phone and a Windows PC.
 
 ## Building
 

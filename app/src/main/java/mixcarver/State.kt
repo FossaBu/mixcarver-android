@@ -49,6 +49,10 @@ internal object Prefs {
     var pattern by Text { "{nn} - {artist} - {title}" }
     var split by Flag(true)
     var full by Flag(false)
+    /** Words look for playlists, not songs. */
+    var findLists by Flag(false)
+    /** The sites that aren't searched. */
+    var searchOff by Text { "" }
     var skip by Flag(true)
 
     var engine by Choice(Stems.Engine.entries, Stems.Engine.DEMUCS)
@@ -62,9 +66,6 @@ internal object Prefs {
     val engines get() = Stems.Engine.entries.filter { it != Stems.Engine.PC || Pc.name() != null }
     var pauseLow by Flag(true)
     var onlyCharging by Flag(false)
-
-    fun number(k: String, usual: Double) = p.getString(k, null)?.toDoubleOrNull() ?: usual
-    fun keep(k: String, v: Double) { p.edit().putString(k, v.toString()).apply() }
 }
 
 /** The songs and links on the list, and everything that is done with them. The same data as in the Windows app, so screens watch [tick] to know when to look again. */
@@ -170,7 +171,7 @@ internal object State {
         for (i in 0 until RECENT) {
             val p = (Prefs.p.getString("recent$i", null) ?: break).split("\n", limit = 3)
             if (p.size < 3) continue
-            sources.add(Source(p[0], p[2]).apply { search = p[0].startsWith("ytsearch"); playlist = p[0].contains("list="); wantedId = p[1].ifEmpty { null } })
+            sources.add(Source(p[0], p[2]).apply { search = Search.of(p[0]) != null; playlist = p[0].contains("list="); wantedId = p[1].ifEmpty { null } })
         }
     }
     fun saveRecent() {
@@ -182,7 +183,7 @@ internal object State {
     /** Takes a link, or words to search for. Text shared by other apps may have words around the link. */
     fun add(text: String): Boolean {
         val link = Regex("https?://\\S+").find(text)?.value
-        val s = YouTube.source(link ?: text) ?: return false
+        val s = YouTube.source(link ?: text, Prefs.findLists, Search.on(Prefs.findLists, Prefs.searchOff)) ?: return false
         val old = sources.firstOrNull { it.url == s.url && it.wantedId == s.wantedId }
         if (old != null) sources.remove(old)
         val put = old ?: s
@@ -213,9 +214,9 @@ internal object State {
             main.post {
                 s.loading = false; s.error = bad
                 if (bad != null) {
-                    s.title = bad.title + (if (s.search) ": " + s.title.replaceFirst(Regex("^(Nothing found: )?Search: "), "") else if (s.wantedId != null) " (${s.wantedId})" else if (s.site().youtube() || bad.title.contains(s.site().name())) "" else " (${s.site().name()})")
+                    s.title = bad.title + (if (s.search) ": " + s.title.replaceFirst(Regex("^(Nothing found: )?(Search|Playlists): "), "") else if (s.wantedId != null) " (${s.wantedId})" else if (s.site().youtube() || bad.title.contains(s.site().name())) "" else " (${s.site().name()})")
                     Work.log("Couldn't load ${s.url}: ${bad.why}")
-                } else { Work.log("Found ${count(s.items.size, "song")} in ${(System.nanoTime() - began) / 1_000_000_000} s."); names(s) }
+                } else { Work.log("Found ${if (s.lists()) count(s.found.size, "playlist") else count(s.items.size, "song")} in ${(System.nanoTime() - began) / 1_000_000_000} s."); names(s) }
                 saveRecent(); touch()
             }
         }
@@ -224,7 +225,7 @@ internal object State {
 
     /** Fills in the names a site left out of its list, while the list stays open. */
     private fun names(s: Source) {
-        if (s.site().youtube() || s.items.all { it.detailed }) return
+        if (s.search || s.site().youtube() || s.items.all { it.detailed }) return
         names.execute { try { YouTube.names(s, { it -> main.post { it.moveStems(cutting(it)); touch() } }, { current !== s }) } catch (e: InterruptedException) { } }
     }
 
