@@ -39,6 +39,9 @@ class SearchSitesTest {
         Log.i("MixTest", "%d songs in %.1f s, missed %s".format(s.items.size, (System.nanoTime() - t) / 1e9, s.missed))
         for (i in s.items.take(8)) Log.i("MixTest", "${i.site().name()}: ${i.artist} - ${i.title}, ${i.duration}")
         assertNull(s.missed); assertEquals(4, s.items.take(4).map { it.site().name() }.distinct().size)
+        val n = s.items.size; val fresh = Search.add(s, Search.look(s))
+        Log.i("MixTest", "$fresh more, ${s.asked}, missed ${s.missed}")
+        assertTrue(fresh > 15 && s.items.size == n + fresh && s.items.last().index == s.items.size && Search.goesOn(s))
         val m = s.items.first { it.site().name() == "Mixcloud" }
         YouTube.ensureDetails(m) { false }
         assertTrue(m.detailed); assertNotNull(YouTube.small(m))

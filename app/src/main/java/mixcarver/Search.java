@@ -18,6 +18,8 @@ public final class Search {
         private final boolean songs, lists;
         In(String l, boolean s, boolean p) { label = l; songs = s; lists = p; }
         boolean has(boolean lists) { return lists ? this.lists : songs; }
+        /** For the list of sites, which always shows all of them. */
+        String title(boolean lists) { return has(lists) ? label : label + (lists ? " (songs only)" : " (playlists only)"); }
         @Override public String toString() { return label; }
     }
 
@@ -27,7 +29,8 @@ public final class Search {
         String title() { return (lists ? "Playlists: " : "Search: ") + words; }
     }
 
-    static final int ALONE = 20, EACH = 10; // results from one site, and from each of several
+    static final int ALONE = 20, EACH = 10; // results in one batch, from one site and from each of several
+    static final int END = -1; // instead of a number of batches: the site has no more
     private static final int PATIENCE = Integer.getInteger("mixcarver.search", 15), ENGINE = 45; // seconds for a site, and for yt-dlp, which has to start first
 
     /** Null if it is a link. */
@@ -67,21 +70,77 @@ public final class Search {
 
     // ------------------------------------------------------------------ looking
 
-    /** Asks all sites at the same time. One that fails or takes too long is named in s.missed, and only counts as an error if nothing else was found. */
+    /** What came back, not yet on the list. */
+    static final class Batch {
+        final List<Item> items = new ArrayList<>();
+        final List<Found> found = new ArrayList<>();
+        final Map<In, Integer> asked = new EnumMap<>(In.class);
+        String missed;
+    }
+    private record Got(List<Object> list, int raw) { } // raw: before leaving out what can't be saved
+
+    /** The first batch. */
     static void run(Source s) throws IOException, InterruptedException {
+        s.asked.clear();
+        Batch b = look(s);
+        if (b.items.isEmpty() && b.found.isEmpty()) throw Trouble.of(Site.YOUTUBE, null, "No results");
+        s.found = new ArrayList<>();
+        s.items = new ArrayList<>();
+        add(s, b);
+    }
+
+    /** Whether there may be more to show. */
+    static boolean goesOn(Source s) {
+        Query q = of(s.url);
+        if (q == null || s.items == null) return false;
+        for (In i : q.in) if (batches(s, i) != END) return true;
+        return false;
+    }
+
+    /** Lists kept by an earlier version don't say how far they go. They have one batch. */
+    private static int batches(Source s, In i) { Integer n = s.asked.get(i); return n != null ? n : s.asked.isEmpty() && s.items != null && !s.items.isEmpty() ? 1 : 0; }
+
+    /** Puts a batch at the end of the list, without what is there already, and says how many were new. The lists are replaced, because others may be going through the old ones. */
+    static int add(Source s, Batch b) {
+        Set<String> have = new HashSet<>();
+        for (Item i : s.items) have.add(i.page + " " + i.id);
+        for (Found f : s.found) have.add(f.url());
+        List<Item> items = new ArrayList<>(s.items);
+        List<Found> found = new ArrayList<>(s.found);
+        for (Item i : b.items) if (have.add(i.page + " " + i.id)) { items.add(i); i.index = items.size(); }
+        for (Found f : b.found) if (have.add(f.url())) found.add(f);
+        int fresh = items.size() - s.items.size() + found.size() - s.found.size();
+        if (fresh == 0) b.asked.replaceAll((k, v) -> END); // the same ones over and over
+        s.asked.putAll(b.asked);
+        s.missed = b.missed;
+        s.items = items;
+        s.found = found;
+        return fresh;
+    }
+
+    /** The next batch of every site that has more. All are asked at the same time. One that fails or takes too long is named in the batch and asked for the same results next time; it only counts as an error if no other site answered. */
+    static Batch look(Source s) throws IOException, InterruptedException {
         Query q = of(s.url);
         int most = q.in.size() > 1 ? EACH : ALONE;
+        Map<In, Integer> at = new EnumMap<>(In.class);
+        for (In i : q.in) if (batches(s, i) != END) at.put(i, batches(s, i));
+        List<In> in = new ArrayList<>(at.keySet());
+        Batch b = new Batch();
         ExecutorService ask = Executors.newCachedThreadPool(r -> { Thread t = new Thread(r, "search"); t.setDaemon(true); return t; });
-        List<List<Object>> got = new ArrayList<>();
+        List<Got> got = new ArrayList<>();
         List<String> missed = new ArrayList<>();
         try {
             long end = System.nanoTime() + ENGINE * 1_000_000_000L, soon = System.nanoTime() + (PATIENCE + 2) * 1_000_000_000L;
-            List<Future<List<Object>>> asked = new ArrayList<>();
-            for (In i : q.in) asked.add(ask.submit(() -> ask(i, q, most, end)));
+            List<Future<Got>> asked = new ArrayList<>();
+            for (In i : in) asked.add(ask.submit(() -> ask(i, q, most, at.get(i), end)));
             for (int n = 0; n < asked.size(); n++) {
-                In i = q.in.get(n);
+                In i = in.get(n);
                 boolean engine = i == In.YOUTUBE || i == In.SOUNDCLOUD;
-                try { got.add(asked.get(n).get(Math.max(1, (engine ? end + 2_000_000_000L : soon) - System.nanoTime()), TimeUnit.NANOSECONDS)); }
+                try {
+                    Got g = asked.get(n).get(Math.max(1, (engine ? end + 2_000_000_000L : soon) - System.nanoTime()), TimeUnit.NANOSECONDS);
+                    got.add(g);
+                    b.asked.put(i, g.raw == 0 ? END : at.get(i) + 1);
+                }
                 catch (TimeoutException e) { missed.add(i.label); }
                 catch (ExecutionException e) {
                     if (q.in.size() == 1 && e.getCause() instanceof IOException x) throw x;
@@ -91,38 +150,36 @@ public final class Search {
         } finally { ask.shutdownNow(); }
 
         // The best of each site first, then the second best, and so on
-        List<Item> items = new ArrayList<>();
-        List<Found> found = new ArrayList<>();
-        for (int n = 0; n < most; n++) for (List<Object> l : got) if (n < l.size()) { if (l.get(n) instanceof Item i) items.add(i); else found.add((Found) l.get(n)); }
-        for (int n = 0; n < items.size(); n++) items.get(n).index = n + 1;
+        for (int n = 0; n < most; n++) for (Got g : got) if (n < g.list.size()) { if (g.list.get(n) instanceof Item i) b.items.add(i); else b.found.add((Found) g.list.get(n)); }
         String who = String.join(" and ", missed);
-        if (items.isEmpty() && found.isEmpty()) {
-            if (missed.isEmpty()) throw Trouble.of(Site.YOUTUBE, null, "No results");
-            throw Trouble.silent(who);
-        }
-        s.missed = missed.isEmpty() ? null : who + " didn't answer.";
-        s.found = found;
-        s.items = items;
+        if (b.items.isEmpty() && b.found.isEmpty() && !missed.isEmpty()) throw Trouble.silent(who);
+        b.missed = missed.isEmpty() ? null : who + " didn't answer.";
+        return b;
     }
 
-    private static List<Object> ask(In in, Query q, int most, long end) throws IOException, InterruptedException {
-        List<Object> out = new ArrayList<>();
+    /** batch: how many the site has given before. */
+    private static Got ask(In in, Query q, int most, int batch, long end) throws IOException, InterruptedException {
+        List<Object> out = new ArrayList<>(), all = List.of();
+        int last = most * (batch + 1);
+        String part = (last - most + 1) + ":" + last;
         switch (in) {
             case YOUTUBE: {
-                List<String> args = new ArrayList<>(List.of("-J", "--flat-playlist", "--ignore-no-formats-error"));
+                List<String> args = new ArrayList<>(List.of("-J", "--flat-playlist", "--ignore-no-formats-error", "-I", part));
                 // The code is what the site's own filter for playlists puts there
-                if (q.lists) args.addAll(List.of("-I", "1:" + most, "--", "https://www.youtube.com/results?sp=EgIQAw%253D%253D&search_query=" + enc(q.words)));
-                else args.addAll(List.of("--", "ytsearch" + most + ":" + q.words));
+                if (q.lists) args.addAll(List.of("--", "https://www.youtube.com/results?sp=EgIQAw%253D%253D&search_query=" + enc(q.words)));
+                else args.addAll(List.of("--", "ytsearch" + last + ":" + q.words));
                 Object o = YouTube.json(args, () -> System.nanoTime() > end);
+                all = entries(o, "entries");
                 if (!q.lists) { List<Item> l = new ArrayList<>(); if (YouTube.list(o, "entries") != null) YouTube.collect(o, l, true, new int[1]); l.removeIf(i -> i.duration <= 0); out.addAll(l); break; } // live streams have no length and can't be saved
-                for (Object e : entries(o, "entries")) {
+                for (Object e : all) {
                     String id = Json.str(e, "id"), title = Json.str(e, "title");
                     if (id != null && title != null && id.matches("(PL|OLAK5uy_|UU|FL)[A-Za-z0-9_-]+")) out.add(new Found(title, YouTube.who(e, ""), "https://www.youtube.com/playlist?list=" + id));
                 }
                 break;
             }
             case SOUNDCLOUD:
-                for (Object e : entries(YouTube.json(List.of("-J", "--flat-playlist", "--ignore-no-formats-error", "--", "scsearch" + most + ":" + q.words), () -> System.nanoTime() > end), "entries")) {
+                all = entries(YouTube.json(List.of("-J", "--flat-playlist", "--ignore-no-formats-error", "-I", part, "--", "scsearch" + last + ":" + q.words), () -> System.nanoTime() > end), "entries");
+                for (Object e : all) {
                     Item i = item(Json.str(e, "id"), Json.str(e, "title"), YouTube.who(e, ""), YouTube.num(e, "duration"), YouTube.nz(Json.str(e, "webpage_url"), Json.str(e, "url")));
                     if (i == null) continue;
                     for (Object p : entries(e, "thumbnails")) { String n = String.valueOf(Json.str(p, "id")); if (n.equals("t300x300")) i.thumbUrl = Json.str(p, "url"); if (n.equals("t500x500")) i.artUrl = Json.str(p, "url"); }
@@ -131,7 +188,8 @@ public final class Search {
                 }
                 break;
             case MIXCLOUD:
-                for (Object e : entries(get("https://api.mixcloud.com/search/?type=cloudcast&limit=" + most + "&q=" + enc(q.words)), "data")) {
+                all = entries(get("https://api.mixcloud.com/search/?type=cloudcast&limit=" + most + "&offset=" + (last - most) + "&q=" + enc(q.words)), "data");
+                for (Object e : all) {
                     Object by = in(e, "user"), pics = in(e, "pictures");
                     Item i = item(Json.str(e, "key"), Json.str(e, "name"), Json.str(by, "name"), YouTube.num(e, "audio_length"), Json.str(e, "url"));
                     if (i == null) continue;
@@ -140,7 +198,8 @@ public final class Search {
                 }
                 break;
             case HEARTHIS:
-                if (get("https://api-v2.hearthis.at/search?page=1&count=" + most + "&t=" + enc(q.words)) instanceof List<?> l) for (Object e : l) {
+                if (get("https://api-v2.hearthis.at/search?page=" + (batch + 1) + "&count=" + most + "&t=" + enc(q.words)) instanceof List<?> l) all = new ArrayList<>(l);
+                for (Object e : all) {
                     double sec = 0;
                     try { sec = Double.parseDouble(YouTube.nz(Json.str(e, "duration"), "0")); } catch (NumberFormatException x) { /* shown without a length */ }
                     Item i = item(Json.str(e, "id"), Json.str(e, "title"), Json.str(in(e, "user"), "username"), sec, Json.str(e, "permalink_url"));
@@ -154,15 +213,16 @@ public final class Search {
                 if (words.isEmpty()) break;
                 StringBuilder ask = new StringBuilder("mediatype:(audio OR etree) AND NOT access-restricted-item:true AND NOT collection:librivoxaudio"); // etree is where the concerts are; what is only lent out can't be opened
                 for (String w : words.toLowerCase(Locale.ROOT).split(" ")) ask.append(" AND (title:").append(w).append(" OR creator:").append(w).append(")");
-                Object o = get("https://archive.org/advancedsearch.php?output=json&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&sort%5B%5D=downloads%20desc&rows=" + most + "&q=" + enc(ask.toString()));
-                for (Object e : entries(in(o, "response"), "docs")) {
+                Object o = get("https://archive.org/advancedsearch.php?output=json&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&sort%5B%5D=downloads%20desc&rows=" + most + "&page=" + (batch + 1) + "&q=" + enc(ask.toString()));
+                all = entries(in(o, "response"), "docs");
+                for (Object e : all) {
                     String id = Json.str(e, "identifier");
                     if (id != null && id.matches("[A-Za-z0-9._-]+")) out.add(new Found(YouTube.nz(first(e, "title"), id), YouTube.nz(first(e, "creator"), ""), "https://archive.org/details/" + id));
                 }
                 break;
             }
         }
-        return out.size() > most ? out.subList(0, most) : out;
+        return new Got(out.size() > most ? out.subList(0, most) : out, all.size());
     }
 
     /** Null if something that matters is missing. */

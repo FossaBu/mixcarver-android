@@ -33,6 +33,7 @@ import mixcarver.Model.*
             s.note?.let { item("note") { TroubleCard(it, null) } }
             if (s.lists()) items(if (s.items == null) listOf() else s.found, contentType = { "found" }) { FoundRow(it) }
             else s.items?.let { l -> items(l, { System.identityHashCode(it) }, { "song" }) { SongRow(s, it) } }
+            if (s.search && Search.goesOn(s)) item("more") { State.tick; Quiet(if (s.more) "Loading…" else "Show more", Modifier.fillMaxWidth(), !s.more) { State.more(s) } }
         }
     }
 }
@@ -125,7 +126,7 @@ import mixcarver.Model.*
 /** Which sites a search asks. */
 @Composable private fun SitesBox() = Ask(if (Prefs.findLists) "Find playlists on" else "Find songs on", "Done", {}, null) {
     val lists = Prefs.findLists; val on = Search.on(lists, Prefs.searchOff)
-    for (i in Search.all(lists)) SwitchRow(i.label, if (i == Search.In.ARCHIVE) "Concerts, albums and other recordings" else null, i in on) { Prefs.searchOff = Search.flip(i, lists, Prefs.searchOff) }
+    for (i in Search.In.values()) SwitchRow(i.title(lists), if (lists && i == Search.In.ARCHIVE) "Concerts, albums and other recordings" else null, i in on, i.has(lists)) { Prefs.searchOff = Search.flip(i, lists, Prefs.searchOff) }
     Small("At least one stays on.")
 }
 

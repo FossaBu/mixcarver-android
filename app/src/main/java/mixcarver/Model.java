@@ -30,6 +30,8 @@ public final class Model {
         /** A search on several sites, so each result has to say where it is from. */
         boolean mixed() { Search.Query q = Search.of(url); return q != null && q.in().size() > 1; }
         String missed;            // the sites that didn't answer a search
+        final Map<Search.In, Integer> asked = new EnumMap<>(Search.In.class); // how many batches of results each site has given, or Search.END
+        boolean more;             // the next ones are on their way
         @Override public String toString() { return title; }
     }
 

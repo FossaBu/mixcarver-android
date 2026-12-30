@@ -223,6 +223,26 @@ internal object State {
         touch()
     }
 
+    /** Adds the next results of a search to the end of the list. */
+    fun more(s: Source) {
+        if (s.more || !Search.goesOn(s)) return
+        s.more = true; touch()
+        val had = s.items
+        pool.execute {
+            var bad: Trouble? = null; var b: Search.Batch? = null
+            try { b = Search.look(s) } catch (e: Throwable) { bad = e as? Trouble ?: Trouble.of(s.site(), null, e.message) }
+            main.post {
+                s.more = false
+                if (s.items === had) {
+                    val got = b
+                    if (got != null) { val n = Search.add(s, got); Work.log("Found $n more for ${s.title}."); if (n == 0) toast = "There are no more results." }
+                    else { Work.log("Couldn't get more for ${s.title}: ${bad?.why}"); toast = bad?.why }
+                }
+                touch()
+            }
+        }
+    }
+
     /** Fills in the names a site left out of its list, while the list stays open. */
     private fun names(s: Source) {
         if (s.search || s.site().youtube() || s.items.all { it.detailed }) return
