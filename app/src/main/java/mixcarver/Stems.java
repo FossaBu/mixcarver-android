@@ -238,6 +238,10 @@ public final class Stems {
     static Path target(Job j, String part) { return separated(j) ? j.home(part).resolve(describe(j.recipe.made())) : j.home(part); }
 
     /** True if these exact stems exist, are newer than the song, and were made with the same settings. */
+    static boolean made(Job j) {
+        String a = j.folders == Folders.STEM ? placed(j) : null;
+        return done(a == null ? j : new Job(j.song, j.recipe, j.folders, a, j.root));
+    }
     static boolean done(Job j) {
         for (String p : j.recipe.parts) {
             Path dir = target(j, p);

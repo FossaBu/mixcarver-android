@@ -17,8 +17,10 @@ Cuts mixes into tracks and splits songs into stems, on the phone itself or with 
 - **Links and searches**: YouTube, SoundCloud, Mixcloud, the Internet Archive and more. Paste a link, share it to Mixcarver from another app, or type words to search.
 - **Search**: songs and mixes on YouTube, SoundCloud, Mixcloud and HearThis.at, or playlists on YouTube and recordings in the Internet Archive. Switch each site on or off, and tap **Show more** under the results for the next ones. Your words only go to the sites that are on.
 - **Hear how a song starts**: tap the play sign next to a song for its first 30 seconds. Only that part is downloaded, in low quality, usually less than 1 MB.
+- **Find in this list**: type to see only the songs with your words in them, including tracks inside mixes.
+- **Queue**: tap **Add to queue** to keep ticked songs with everything you chose, and save and split them later all at once. Start it yourself, or let it start when your computer is connected. With the app closed, it looks for the computer every 15 minutes or so. The queue survives closing the app and goes on where it was. After restarting the phone, open the app once.
 - **Files**: music that is already on the phone, with cue sheets and tracklists next to it.
-- **Cutting**: finds timestamps in chapters, descriptions, comments, tags, cue sheets and pasted text. Without any, listen to the mix and tap where each track starts. Fades in and out for each track.
+- **Cutting**: finds timestamps in chapters, descriptions, comments, tags, cue sheets and pasted text. Mixcloud's own track times are offered for you to check first. Without any, listen to the mix and tap where each track starts; if the page lists the songs, your cuts are named after them. A tag shows which mixes have track times or a tracklist. Comments that people left at a moment of the song show as dots on the lower picture; tap one to read it. Fades in and out for each track.
 - **Stems**: vocals, drums, bass, other, and guitar and piano. [Your computer can do the work](#stems-on-your-computer), which is much faster. On the phone itself, choose Demucs for quality or Spleeter for speed. The app checks the phone first and warns if it isn't powerful enough, but the choice is yours.
 - Tags, covers (its own, Deezer's or your picture), MP3, M4A or FLAC.
 - No ads, no tracking, no account.

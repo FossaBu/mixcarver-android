@@ -10,8 +10,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- To hear the computer when it looks for this phone. Only used while songs are sent to it, and while pairing. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- To hear the computer when it looks for this phone, only while songs are sent to it. -->
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
@@ -50,5 +49,10 @@
             android:name="mixcarver.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
+        <!-- Looks for the user's computer every now and then, only while songs wait for it. -->
+        <service
+            android:name="mixcarver.QueueJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

@@ -106,15 +106,18 @@ internal object Save {
     }
 
     /** Returns how many songs were split, or -1 if it went wrong. */
-    private fun split(c: Context, jobs: List<Stems.Job>, skip: Boolean, touched: MutableSet<Path>): Int = try {
+    private fun split(c: Context, jobs: List<Stems.Job>, skip: Boolean, touched: MutableSet<Path>): Int = try { divide(c, jobs, skip, touched, ::ask) }
+        catch (e: IOException) { Work.log("  STEMS FAILED: ${e.message}"); -1 }
+
+    fun divide(c: Context, jobs: List<Stems.Job>, skip: Boolean, touched: MutableSet<Path>, ask: (List<Stems.Job>) -> Stems.Choice): Int {
         val need = Stems.missing(jobs.map { it.recipe() })
         if (need.isNotEmpty()) { Work.log("Getting the model for the stems"); Stems.install(need, Work::status) { Work.cancel } }
         Work.log("Splitting ${count(jobs.size, "song")} into stems with ${jobs.map { it.recipe().engine().label }.distinct().joinToString(" and ") { if (it == Stems.Engine.PC.label) "your computer" else it }}")
         jobs.forEach { touched.add(it.root()) }
         val here = jobs.any { it.recipe().engine() != Stems.Engine.PC }
         val gate = if (here) Work.gate(c) else Stems.Gate { if (Work.cancel) throw InterruptedException("Cancelled") }
-        Pc(c.applicationContext) { Work.cancel }.use { Stems.split(it, jobs, skip, ::ask, Work::log, Work::status, gate) { Work.cancel } }
-    } catch (e: IOException) { Work.log("  STEMS FAILED: ${e.message}"); -1 }
+        return Pc(c.applicationContext) { Work.cancel }.use { Stems.split(it, jobs, skip, ask, Work::log, Work::status, gate) { Work.cancel } }
+    }
 
     private fun named(made: String) = Stems.describe(made).let { if (it == "Spleeter") it else "Demucs, " + it.replaceFirstChar { c -> c.lowercase() } }
 

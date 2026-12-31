@@ -350,6 +350,8 @@ public final class YouTube {
         if (desc.size() >= 2) it.lists.put("Description", desc);
         it.use = desc.size() > chapters.size() ? "Description" : chapters.size() >= 2 ? "Chapters" : null;
 
+        Tracklist.read(it, Json.str(o, "description"));
+
         if (it.use == null && it.duration >= Model.LONG && it.page == null) {
             // Fans often post the tracklist as a comment.
             try { searchComments(it); } catch (IOException ignored) { /* comments are a bonus */ }

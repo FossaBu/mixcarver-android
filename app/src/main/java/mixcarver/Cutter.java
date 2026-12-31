@@ -18,6 +18,7 @@ public final class Cutter {
     /** A cut while it is being edited. The track it came from keeps its cover and stem choices. */
     public static final class Row {
         final Mark from; double start, fadeIn, fadeOut; String artist, title;
+        int listed = -1; // which song of the tracklist it is
         Row(Mark from, double start, String artist, String title) { if (from != null) { fadeIn = from.fadeIn; fadeOut = from.fadeOut; } this.from = from; this.start = start; this.artist = artist; this.title = title; }
     }
 
@@ -26,6 +27,7 @@ public final class Cutter {
     final Player player;
     String note = "Tap to go somewhere, drag to hear where you are.";
     Row chosen;                            // the track that the buttons are about
+    final List<String> songs;              // the tracklist, to name the cuts after
     double length;
     boolean edited;
     private final Path file;
@@ -51,6 +53,8 @@ public final class Cutter {
         ffmpeg = String.valueOf(Tools.find("ffmpeg"));
         for (Mark m : marks) rows.add(new Row(m, m.start, m.artist, m.title));
         if (rows.isEmpty()) rows.add(new Row(null, 0, it.by(), "Track 1"));
+        songs = it.tracklist;
+        if (marks.isEmpty()) Tracklist.next(rows, rows.get(0), songs, it.by()); else Tracklist.match(rows, songs);
         chosen = rows.get(0);
         player = new Player(ffmpeg, file, () -> main.post(() -> { if (!player().playing()) only = null; refresh(); }), m -> main.post(() -> say(m)));
         player.gain = this::gain;
@@ -62,6 +66,27 @@ public final class Cutter {
 
     private Player player() { return player; }
     void say(String s) { note = s; changed.run(); }
+
+    List<Comments.Note> chat = List.of(); // what people wrote about moments in this mix. Never cuts
+    boolean chatShown = true;
+
+    /** Asks the site for comments, in the background. */
+    void readChat(java.util.concurrent.Executor ui) {
+        if (!Comments.can(item)) return;
+        Thread t = new Thread(() -> {
+            try { List<Comments.Note> l = Comments.read(item, () -> shut); ui.execute(() -> { if (!shut && !l.isEmpty()) { chat = l; changed.run(); } }); }
+            catch (IOException | InterruptedException | RuntimeException ignored) { /* they are a bonus */ }
+        }, "comments");
+        t.setDaemon(true); t.start();
+    }
+
+    /** Shows what was written about this moment. */
+    void readOut(double at, double reach) {
+        if (!chatShown) return;
+        List<Comments.Note> l = Comments.near(chat, at, reach);
+        if (l.isEmpty()) return;
+        say(Timestamps.show(Math.floor(l.get(0).at())) + "  “" + l.get(0).text() + "”" + (l.size() > 1 ? "  (+" + (l.size() - 1) + ")" : ""));
+    }
 
     void shut() {
         shut = true;
@@ -185,10 +210,14 @@ public final class Cutter {
         if (length > 0 && t > length - 1) { say("That is the end of the mix."); return; }
         Row n = new Row(null, t, item.by(), "Track");
         rows.add(n);
+        boolean named = Tracklist.next(rows, n, songs, item.by());
         if (only != null) only = n; // the line is in the new one now
-        note = "Cut at " + Timestamps.show(t) + ".";
+        note = "Cut at " + Timestamps.show(t) + (named ? ", and named after the next song on the tracklist." : ".");
         changed(n);
     }
+
+    /** Names the chosen track after a song on the tracklist. */
+    void give(int song) { Tracklist.give(rows, chosen, song, songs, item.by()); note = "Track " + (rows.indexOf(chosen) + 1) + " is now called " + chosen.title + "."; changed(chosen); }
 
     void remove(Row r) {
         if (rows.size() == 1) { say("At least one track has to stay."); return; }

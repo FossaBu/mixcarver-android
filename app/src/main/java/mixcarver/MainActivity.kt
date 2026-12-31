@@ -19,6 +19,7 @@ internal sealed interface Page {
     data object Cut : Page
     data object Settings : Page
     data object Log : Page
+    data object Queue : Page
 }
 
 internal object Nav {
@@ -116,7 +117,7 @@ internal fun shown(p: String): String { val root = Environment.getExternalStorag
     BackHandler(Nav.pages.size > 1) { if (page == Page.Cut) leaveCut() else Nav.back() }
     val keep = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     keep.SaveableStateProvider(when (page) { is Page.Song -> "song" + System.identityHashCode(page.item); else -> page.toString() }) {
-        when (page) { Page.Home -> HomeScreen(); is Page.Song -> SongScreen(page.item); Page.Cut -> CutScreen(); Page.Settings -> SettingsScreen(); Page.Log -> LogScreen() }
+        when (page) { Page.Home -> HomeScreen(); is Page.Song -> SongScreen(page.item); Page.Cut -> CutScreen(); Page.Settings -> SettingsScreen(); Page.Log -> LogScreen(); Page.Queue -> QueueScreen() }
     }
     Nav.box?.invoke()
     val q = Work.question

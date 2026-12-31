@@ -33,7 +33,15 @@ import mixcarver.Model.*
             item("head") { SourceHead(s) }
             s.note?.let { item("note") { TroubleCard(it, null) } }
             if (s.lists()) items(if (s.items == null) listOf() else s.found, contentType = { "found" }) { FoundRow(it) }
-            else s.items?.let { l -> items(l, { System.identityHashCode(it) }, { "song" }) { SongRow(s, it) } }
+            else s.items?.let { l ->
+                val words = Sift.words(State.sift)
+                val shown = if (words.isEmpty()) l else l.filter { Sift.has(it, words) }
+                if (words.isNotEmpty()) item("sifted") {
+                    val hidden = l.count { it.checked } - shown.count { it.checked }
+                    Small((if (shown.isEmpty()) "No song in this list has that in it" else "${shown.size} of ${l.size} songs shown") + if (hidden == 0) "" else ". $hidden ticked ${if (hidden == 1) "one is" else "ones are"} hidden, but will be saved too")
+                }
+                items(shown, { System.identityHashCode(it) }, { "song" }) { SongRow(s, it) }
+            }
             if (s.search && Search.goesOn(s)) item("more") { State.tick; Quiet(if (s.more) "Loading…" else "Show more", Modifier.fillMaxWidth(), !s.more) { State.more(s) } }
         }
     }
@@ -92,6 +100,7 @@ import mixcarver.Model.*
 @Composable private fun SourceHead(s: Source) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     State.tick
     val l = s.items
+    val finding = LocalFocusManager.current
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -118,9 +127,12 @@ import mixcarver.Model.*
     }
     if (s.loading || l == null && s.error == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Small(if (State.ready) "Reading the list… This takes a few seconds." else State.broken ?: "Getting the engine ready…") }
     s.error?.let { TroubleCard(it, { State.show(s) }, if (s.search) null else s.url) }
+    if (l != null && l.size > 1) OutlinedTextField(State.sift, { State.sift = it }, Modifier.fillMaxWidth(), placeholder = { Text("Find in this list") }, singleLine = true, shape = RoundedCornerShape(14.dp),
+        trailingIcon = if (State.sift.isEmpty()) null else ({ IconBtn(Icons.close, "Show all songs") { State.sift = "" } }), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false), keyboardActions = KeyboardActions { finding.clearFocus() })
     if (!l.isNullOrEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Quiet("Tick all", Modifier.weight(1f)) { l.forEach { if (!it.locked && !it.preview && (it.file == null || it.detailed)) it.checked = true }; State.touch() }
-        Quiet("Clear ticks", Modifier.weight(1f)) { l.forEach { it.checked = false }; State.touch() }
+        fun shown() = Sift.words(State.sift).let { w -> l.filter { Sift.has(it, w) } }
+        Quiet("Tick all", Modifier.weight(1f)) { shown().forEach { if (!it.locked && !it.preview && (it.file == null || it.detailed)) it.checked = true }; State.touch() }
+        Quiet("Clear ticks", Modifier.weight(1f)) { shown().forEach { it.checked = false }; State.touch() }
     }
 }
 
@@ -150,7 +162,7 @@ import mixcarver.Model.*
                 if (i.locked) Badge("Locked", MaterialTheme.colorScheme.error)
                 if (i.preview) Badge("Preview only", MaterialTheme.colorScheme.tertiary)
                 if (State.unread.containsKey(i)) Badge("Couldn't load", MaterialTheme.colorScheme.error)
-                if (State.cutting(i)) Badge("Cut into " + count(i.marks().count { it.on }, "track"), MaterialTheme.colorScheme.primary) else if (tracks >= 2) Badge("$tracks timestamps", muted())
+                if (State.cutting(i)) Badge("Cut into " + count(i.marks().count { it.on }, "track"), MaterialTheme.colorScheme.primary) else if (Tracklist.tag(i).isNotEmpty()) Badge(Tracklist.tag(i), MaterialTheme.colorScheme.primary)
                 if (stems > 0) Badge(if (State.cutting(i)) "Stems for $stems" else "Stems", MaterialTheme.colorScheme.tertiary)
             }
         }
@@ -165,7 +177,7 @@ import mixcarver.Model.*
 @Composable private fun Bottom(s: Source?) = Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     State.tick
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
-        if (Work.busy) { Progress(); return@Column }
+        if (Work.busy) { Progress(); Waiting(s); return@Column }
         val d = Work.done
         if (d != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(d.text, Modifier.weight(1f), color = if (d.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontSize = 14.sp)
@@ -173,6 +185,7 @@ import mixcarver.Model.*
             if (d.folder != null) TextButton({ MainActivity.here?.openFolder(d.folder) }) { Text("Open folder") }
             IconBtn(Icons.close, "Hide this message") { Work.done = null }
         }
+        if (s?.items == null || s.lists()) Waiting(null)
         if (s?.items == null) { if (d == null) Small("Nothing on the list yet."); return@Column }
         if (s.lists()) { if (d == null) Small("Open a playlist to choose its songs."); return@Column }
         val plan = Save.Plan(s); val link = !s.local
@@ -181,6 +194,19 @@ import mixcarver.Model.*
             Text("Change", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
         }
         Btn(plan.button, Modifier.fillMaxWidth(), !plan.empty && State.ready) { begin(plan) }
+        Waiting(s)
+    }
+}
+
+/** The queue: a button to add what is ticked, and one that shows what waits. */
+@Composable private fun Waiting(s: Source?) {
+    State.tick; Later.tick
+    val plan = if (s?.items == null || s.lists()) null else Save.Plan(s)
+    val n = Later.waiting
+    if (plan == null && n == 0) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (plan != null) Quiet("Add to queue", Modifier.weight(1f), !plan.empty && State.ready && Later.queue != null) { Later.add(plan) }
+        Quiet(if (n == 0) "Queue" else "Queue ($n)", Modifier.weight(1f), Later.queue != null) { Nav.open(Page.Queue) }
     }
 }
 

@@ -64,6 +64,8 @@ internal object Prefs {
     var folders by Choice(Stems.Folders.entries, Stems.Folders.ONE)
     /** The computer only counts once one is connected. */
     val engines get() = Stems.Engine.entries.filter { it != Stems.Engine.PC || Pc.name() != null }
+    /** The queue starts by itself once the computer answers. Otherwise only when the user says so. */
+    var queueAuto by Flag(false)
     var pauseLow by Flag(true)
     var onlyCharging by Flag(false)
 }
@@ -78,6 +80,8 @@ internal object State {
     val files: Source = Source.files()
     val sources = mutableStateListOf<Source>()
     var current by mutableStateOf<Source?>(null)
+    /** What to look for in the open list. */
+    var sift by mutableStateOf("")
     var shift by mutableDoubleStateOf(0.0)
     var ready by mutableStateOf(false); private set
     var broken by mutableStateOf<String?>(null); private set
@@ -99,6 +103,7 @@ internal object State {
         recent()
         session = Session.open()
         restore()
+        Later.open()
         pool.execute {
             Tools.sweep()
             try { Tools.prepare(a); main.post { ready = true; read(files.items.filter { !it.detailed && it.error == null }); current?.let { show(it) } } }
@@ -202,7 +207,7 @@ internal object State {
 
     /** Puts an entry on the screen, and loads it if that hasn't been done. */
     fun show(s: Source) {
-        if (s !== current) Start.stop()
+        if (s !== current) { Start.stop(); sift = "" }
         current = s
         if (s.items != null) { if (s.restored) { s.restored = false; names(s) }; touch(); return }
         if (s.loading || !ready) { touch(); return }

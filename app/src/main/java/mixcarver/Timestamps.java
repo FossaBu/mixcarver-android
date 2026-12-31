@@ -10,7 +10,7 @@ public final class Timestamps {
     private Timestamps() { }
 
     private static final String T = "(?:(\\d{1,2}):)?(\\d{1,3}):([0-5]\\d)";
-    private static final Pattern TIME = Pattern.compile("(?<![\\d:.])" + T + "(?![\\d:])");
+    private static final Pattern TIME = Pattern.compile("(?<![\\d:.])" + T + "(?!:?\\d)"); // "2:59: Artist - Title" is one too
     /** "0:00 - 3:45": a start and an end. Only the start matters. */
     private static final Pattern RANGE = Pattern.compile("(?<![\\d:.])(" + T + ")\\s*(?:-|–|—|~|to)\\s*" + T + "(?![\\d:])");
     private static final Pattern NUMBER = Pattern.compile("^\\s*(?:#\\s*\\d{1,3}\\s*[.):\\]-]?|\\d{1,3}\\s*[.)\\]](?!\\d)|\\[\\d{1,3}\\]|\\d{1,3}\\s+[-–—|]\\s)\\s*");

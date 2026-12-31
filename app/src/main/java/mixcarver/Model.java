@@ -71,6 +71,8 @@ public final class Model {
         boolean onlyLook;         // true while saving again for a new cover alone
         final Map<String, List<Mark>> lists = new LinkedHashMap<>(); // where timestamps came from -> tracks
         String use;               // key into lists
+        volatile List<Comments.Note> comments; // what people wrote about moments in it, once asked for
+        List<String> tracklist = new ArrayList<>(); // what is played in it, if its page says so without times
 
         volatile Path start;       // of a link: its first seconds, to hear what it is
         volatile Path audio;       // of a link: already downloaded, to listen to while cutting it by hand
@@ -103,7 +105,7 @@ public final class Model {
         /** Songs often have chapters like "Chorus", so only long ones are cut without being asked. */
         boolean cut() {
             if (marks().isEmpty()) return false;
-            return cutChoice != null ? cutChoice : marks().size() >= 2 && duration >= LONG;
+            return cutChoice != null ? cutChoice : marks().size() >= 2 && duration >= LONG && !use.equals(Tracklist.MIXCLOUD);
         }
 
         /** Keeps the stems choice when this turns out to be a mix, or changes between being cut and being saved whole. */

@@ -60,14 +60,19 @@ import mixcarver.Model.*
 @Composable private fun Times(i: Item, cutting: Boolean) = Panel {
     State.tick
     var more by remember { mutableStateOf(false) }
-    Head(if (i.marks().isEmpty()) "Is it a mix?" else "Tracks")
-    if (i.marks().isEmpty()) Small(if (i.detailed) "No timestamps were found. Listen to it and tap where each track starts, or paste a tracklist." else "Timestamps show up here once they are read.")
+    val list = Tracklist.text(i); val tag = Tracklist.tag(i)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Head(if (i.marks().isEmpty() && tag.isEmpty()) "Is it a mix?" else "Tracks") }
+        if (tag.isNotEmpty()) Badge(tag, MaterialTheme.colorScheme.primary)
+    }
+    if (i.marks().isEmpty()) Small(if (i.tracklist.isNotEmpty()) "The page lists ${i.tracklist.size} songs, but not when they start. Listen to it and tap where each one starts, and the cuts get their names." else if (i.detailed) "No timestamps were found. Listen to it and tap where each track starts, or paste a tracklist." else "Timestamps show up here once they are read.")
     else {
-        SwitchRow("Cut into ${count(i.marks().size, "track")}", if (!Prefs.split) "Cutting is off in the save options" else null, cutting, Prefs.split) { i.cutChoice = it; i.edited = true; i.moveStems(State.cutting(i)); State.touch() }
+        SwitchRow("Cut into ${count(i.marks().size, "track")}", if (!Prefs.split) "Cutting is off in the save options" else if (i.use == Tracklist.MIXCLOUD) "Mixcloud's times may be a few seconds off. Check them in Listen and cut." else null, cutting, Prefs.split) { i.cutChoice = it; i.edited = true; i.moveStems(State.cutting(i)); State.touch() }
         if (i.lists.size > 1) PickRow("Timestamps from", i.use ?: "", i.lists.keys.toList(), { it }) { i.use = it; i.edited = true; i.moveStems(State.cutting(i)); State.touch() }
     }
     Btn("Listen and cut", Modifier.fillMaxWidth(), !Work.busy && State.ready && (i.file == null || i.detailed) && !i.locked) { listen(i) }
     if (i.file == null) Small(if (i.heard(false)) "Already downloaded. Saving uses the same download." else "Downloads the song first. Saving uses the same download.")
+    if (list.isNotEmpty()) Quiet("Show tracklist", Modifier.fillMaxWidth()) { Nav.box = { Ask("Tracklist", "Close", {}, null, "Copy" to { MainActivity.here?.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Tracklist", list)); State.toast = "Copied." }) { androidx.compose.foundation.text.selection.SelectionContainer { Text(list, fontSize = 14.sp, lineHeight = 22.sp) } } } }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Quiet("Paste tracklist", Modifier.weight(1f)) { Nav.box = { PasteBox(i) } }
         Box(Modifier.weight(1f)) {

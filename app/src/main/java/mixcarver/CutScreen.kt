@@ -50,6 +50,7 @@ private fun openCut(i: Item) {
     Start.stop()
     State.cutter?.shut()
     State.cutter = Cutter(i, i.file ?: i.audio, if (State.cutting(i) || i.marks().size > 1) i.marks() else listOf()) { changes++ }
+    State.cutter?.readChat { MainActivity.here?.runOnUiThread(it) }
     Nav.open(Page.Cut)
 }
 
@@ -128,6 +129,7 @@ private object focus : AudioManager.OnAudioFocusChangeListener {
             Clock(c, frame)
             CloseUp(c, frame, seconds, { seconds = it }, Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(170.dp)))
             Whole(c, frame, Modifier.fillMaxWidth().height(52.dp))
+            ChatRow(c)
             Controls(c, playing)
         } }
         val scroll = rememberLazyListState()
@@ -251,6 +253,7 @@ private fun DrawScope.wave(c: Cutter, from: Double, to: Double, top: Float, step
 
 /** The whole mix in one strip. Tap or drag anywhere on it. */
 @Composable private fun Whole(c: Cutter, frame: LongState, m: Modifier) {
+    val chat = chatColor()
     val line = MaterialTheme.colorScheme.onSurface
     Canvas(m.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).semantics { contentDescription = "The whole mix. Tap or drag to go somewhere." }.pointerInput(c) {
         awaitEachGesture {
@@ -264,17 +267,26 @@ private fun DrawScope.wave(c: Cutter, from: Double, to: Double, top: Float, step
                 p.consume()
                 if (!p.pressed) break
             }
-            if (moved) c.drop() else c.go(at(down.position.x))
+            if (moved) c.drop() else { c.go(at(down.position.x)); c.readOut(at(down.position.x), 14.dp.toPx() / size.width * c.length) }
         }
     }) {
         changes; frame.longValue
         if (c.length <= 0) return@Canvas
         wave(c, 0.0, c.length, 0f, 2.dp.toPx())
         for (r in c.rows.drop(1)) { val x = (r.start / c.length * size.width).toFloat(); drawLine(line.copy(alpha = 0.8f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()) }
+        if (c.chatShown) for (n in c.chat) drawCircle(chat, 3.dp.toPx(), Offset((n.at() / c.length * size.width).toFloat(), size.height - 6.dp.toPx()))
         val x = (c.line() / c.length * size.width).toFloat()
         drawLine(CORAL, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
     }
 }
+
+/** Shows or hides the comments, and says what the dots are. */
+@Composable internal fun ChatRow(c: Cutter) {
+    changes
+    if (c.chat.isNotEmpty()) FilterChip(c.chatShown, { c.chatShown = !c.chatShown; c.say(if (c.chatShown) "Tap a dot in the top picture to read what was written there." else "") }, { Text(count(c.chat.size, "comment")) }, shape = RoundedCornerShape(10.dp),
+        leadingIcon = { Box(Modifier.size(8.dp).background(chatColor(), CircleShape)) })
+}
+@Composable private fun chatColor() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFC4B5FD) else Color(0xFF7C3AED)
 
 @Composable private fun Controls(c: Cutter, playing: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     changes
@@ -289,6 +301,28 @@ private fun DrawScope.wave(c: Cutter, from: Double, to: Double, top: Float, step
             DropdownMenu(speeds, { speeds = false }) { for (s in Cutter.SPEEDS) DropdownMenuItem({ Text(name(s), color = if (s == c.player.speed()) MaterialTheme.colorScheme.primary else Color.Unspecified) }, { speeds = false; c.player.speed(s); c.refresh() }) }
         }
         Btn("Cut here", Modifier.weight(1.5f)) { c.cut() }
+    }
+    if (c.songs.isNotEmpty()) {
+        val next = (c.rows.maxOf { it.listed } + 1).let { c.songs.getOrNull(it) }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Show the tracklist") { Nav.box = { SongsBox(c) } }.padding(vertical = 8.dp, horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Small(if (next != null) "Next: $next" else "Every song on the tracklist has a cut", Modifier.weight(1f), lines = 1)
+            Text("Tracklist", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+        }
+    }
+}
+
+/** The songs of the mix. Tapping one names the chosen track after it. */
+@Composable private fun SongsBox(c: Cutter) = Ask("Tracklist", "Close", {}, null) {
+    changes
+    val n = c.rows.indexOf(c.chosen) + 1
+    Small("Tap a song to give its name to track $n. New cuts take the next song by themselves.")
+    for ((i, s) in c.songs.withIndex()) {
+        val used = c.rows.indexOfFirst { it.listed == i } + 1
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { c.give(i); Nav.box = null }.padding(4.dp, 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Text("${i + 1}", Modifier.width(26.dp), color = muted(), fontSize = 13.sp)
+            Text(s, Modifier.weight(1f), fontSize = 14.sp, color = if (used > 0 && used != n) muted() else MaterialTheme.colorScheme.onSurface, fontWeight = if (used == n) FontWeight.SemiBold else null)
+            if (used > 0) Small("Track $used")
+        }
     }
 }
 
